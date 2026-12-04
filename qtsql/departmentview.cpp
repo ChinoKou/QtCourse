@@ -27,6 +27,7 @@ DepartmentView::DepartmentView(QWidget* parent) : QWidget(parent), ui(new Ui::De
         ui->tableView->setSelectionModel(selection);
         ui->tableView->setAlternatingRowColors(true);
         ui->tableView->verticalHeader()->setVisible(false);
+        ui->tableView->verticalHeader()->setDefaultSectionSize(38);
         ui->tableView->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
         ui->tableView->horizontalHeader()->setStretchLastSection(true);
 

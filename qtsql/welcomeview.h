@@ -16,6 +16,8 @@ public:
     explicit WelcomeView(QWidget* parent = nullptr);
     ~WelcomeView() override;
 
+    void refreshDashboard();
+
 signals:
     void goDepartmentView();
     void goDoctorView();

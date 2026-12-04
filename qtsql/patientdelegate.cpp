@@ -1,6 +1,8 @@
 #include "patientdelegate.h"
 
 #include <QComboBox>
+#include <QPainter>
+#include <QStyleOptionViewItem>
 
 SexDelegate::SexDelegate(QObject* parent) : QStyledItemDelegate(parent) {
 }
@@ -13,6 +15,46 @@ QString SexDelegate::displayText(const QVariant& value, const QLocale& locale) c
         return value.toString();
     }
     return sexCode == 1 ? QStringLiteral("男") : QStringLiteral("女");
+}
+
+void SexDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+    QStyleOptionViewItem opt(option);
+    initStyleOption(&opt, index);
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    if (opt.state & QStyle::State_Selected) {
+        painter->fillRect(opt.rect, opt.palette.highlight());
+    }
+    else if (opt.backgroundBrush.style() != Qt::NoBrush) {
+        painter->fillRect(opt.rect, opt.backgroundBrush);
+    }
+
+    const bool isMale = (index.data(Qt::EditRole).toInt() == 1);
+    const QString label = isMale ? QStringLiteral("男") : QStringLiteral("女");
+    const QColor bg = isMale ? QColor(QStringLiteral("#E0F2FE")) : QColor(QStringLiteral("#FCE7F3"));
+    const QColor fg = isMale ? QColor(QStringLiteral("#0369A1")) : QColor(QStringLiteral("#BE185D"));
+
+    const int pillW = 42;
+    const int pillH = 22;
+    const QRect pillRect(
+        opt.rect.x() + (opt.rect.width() - pillW) / 2,
+        opt.rect.y() + (opt.rect.height() - pillH) / 2,
+        pillW,
+        pillH);
+
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(bg);
+    painter->drawRoundedRect(pillRect, 11, 11);
+
+    QFont f = opt.font;
+    f.setBold(true);
+    painter->setFont(f);
+    painter->setPen(fg);
+    painter->drawText(pillRect, Qt::AlignCenter, label);
+
+    painter->restore();
 }
 
 QWidget* SexDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem& option, const QModelIndex& index) const {

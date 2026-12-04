@@ -24,7 +24,7 @@ signals:
 private slots:
     void onSaveClicked();
     void onCancelClicked();
-    void updateCalculatedAge();
+    void updateCalculatedMetrics();
 
 private:
     int calculateAge(const QDate& dob) const;

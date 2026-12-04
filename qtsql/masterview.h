@@ -5,6 +5,7 @@
 #include <QString>
 
 class QAction;
+class QButtonGroup;
 class QLabel;
 class QToolBar;
 class QWidget;
@@ -43,8 +44,10 @@ public slots:
 private:
     static QString revealSecret(const char* encoded);
     void initToolBar();
+    void initSideBar();
     void initDatabaseConnection(const QString& dbPath);
     void pushWidgetToStackView(QWidget* widget);
+    void switchModuleView(QWidget* targetView);
     void updateNavigationState();
 
     Ui::MasterView* ui;
@@ -52,9 +55,11 @@ private:
     QAction* m_actBack = nullptr;
     QAction* m_actLogout = nullptr;
     QLabel* m_navLabel = nullptr;
+    QLabel* m_dbPillLabel = nullptr;
     QLabel* m_userBadgeLabel = nullptr;
     QLabel* m_dbStatusLabel = nullptr;
     QLabel* m_authorLabel = nullptr;
+    QButtonGroup* m_navGroup = nullptr;
     LoginView* m_loginView = nullptr;
     WelcomeView* m_welcomeView = nullptr;
     PatientView* m_patientView = nullptr;

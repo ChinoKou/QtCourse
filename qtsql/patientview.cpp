@@ -24,6 +24,7 @@ PatientView::PatientView(QWidget* parent) : QWidget(parent), ui(new Ui::PatientV
         ui->tableView->setSelectionModel(selection);
         ui->tableView->setAlternatingRowColors(true);
         ui->tableView->verticalHeader()->setVisible(false);
+        ui->tableView->verticalHeader()->setDefaultSectionSize(38);
         ui->tableView->setColumnHidden(model->fieldIndex(QStringLiteral("ID")), true);
         const int sexCol = model->fieldIndex(QStringLiteral("SEX"));
         if (sexCol >= 0) {

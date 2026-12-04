@@ -9,7 +9,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
-#include <QSqlRecord>
 #include <QSqlTableModel>
 
 #include "idatabase.h"
@@ -17,6 +16,7 @@
 
 PatientEditView::PatientEditView(int rowNo, bool isNewRecord, QWidget* parent) : QWidget(parent), ui(new Ui::PatientEditView), m_rowNo(rowNo), m_isNewRecord(isNewRecord) {
     ui->setupUi(this);
+    ui->labelFormTitle->setText(m_isNewRecord ? QStringLiteral("新建患者健康档案") : QStringLiteral("编辑患者健康档案"));
 
     m_dataMapper = new QDataWidgetMapper(this);
     QSqlTableModel* tabModel = IDatabase::getInstance().patientTabModel();
@@ -38,8 +38,10 @@ PatientEditView::PatientEditView(int rowNo, bool isNewRecord, QWidget* parent) :
         }
     }
 
-    updateCalculatedAge();
-    connect(ui->dateDob, &QDateEdit::dateChanged, this, &PatientEditView::updateCalculatedAge);
+    updateCalculatedMetrics();
+    connect(ui->dateDob, &QDateEdit::dateChanged, this, &PatientEditView::updateCalculatedMetrics);
+    connect(ui->spinHeight, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &PatientEditView::updateCalculatedMetrics);
+    connect(ui->spinWeight, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &PatientEditView::updateCalculatedMetrics);
     connect(ui->btnSave, &QPushButton::clicked, this, &PatientEditView::onSaveClicked);
     connect(ui->btnCancel, &QPushButton::clicked, this, &PatientEditView::onCancelClicked);
 }
@@ -60,13 +62,32 @@ int PatientEditView::calculateAge(const QDate& dob) const {
     return qMax(0, age);
 }
 
-void PatientEditView::updateCalculatedAge() {
+void PatientEditView::updateCalculatedMetrics() {
     ui->labelAgeValue->setText(QStringLiteral("%1 岁").arg(calculateAge(ui->dateDob->date())));
+    const double hMeters = ui->spinHeight->value() / 100.0;
+    const double weight = ui->spinWeight->value();
+    if (hMeters > 0.2 && weight > 0.0) {
+        const double bmi = weight / (hMeters * hMeters);
+        QString category = QStringLiteral("正常");
+        if (bmi < 18.5) {
+            category = QStringLiteral("过轻");
+        }
+        else if (bmi >= 28.0) {
+            category = QStringLiteral("肥胖");
+        }
+        else if (bmi >= 24.0) {
+            category = QStringLiteral("超重");
+        }
+        ui->labelBmiValue->setText(QStringLiteral("%1 · %2").arg(bmi, 0, 'f', 1).arg(category));
+    }
+    else {
+        ui->labelBmiValue->setText(QStringLiteral("--"));
+    }
 }
 
 void PatientEditView::setValidationMessage(const QString& text) {
     ui->labelValidation->setText(text);
-    ui->labelValidation->setStyleSheet(QStringLiteral("color: #DC2626;"));
+    ui->labelValidation->setVisible(!text.isEmpty());
 }
 
 void PatientEditView::onSaveClicked() {

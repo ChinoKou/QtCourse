@@ -1,7 +1,10 @@
 #include "loginview.h"
 
+#include <QAction>
+#include <QIcon>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QStyle>
 
 #include "idatabase.h"
 #include "ui_loginview.h"
@@ -9,6 +12,8 @@
 LoginView::LoginView(QWidget* parent) : QWidget(parent), ui(new Ui::LoginView) {
     ui->setupUi(this);
     setRegisterMode(false);
+    attachPasswordToggle(ui->editPassword);
+    attachPasswordToggle(ui->editConfirmPassword);
 
     connect(ui->btnLogin, &QPushButton::clicked, this, &LoginView::onLoginClicked);
     connect(ui->btnRegister, &QPushButton::clicked, this, &LoginView::onRegisterClicked);
@@ -21,6 +26,14 @@ LoginView::~LoginView() {
     delete ui;
 }
 
+void LoginView::attachPasswordToggle(QLineEdit* edit) {
+    auto* toggleAct = edit->addAction(QIcon(QStringLiteral(":/icons/eye.svg")), QLineEdit::TrailingPosition);
+    toggleAct->setCheckable(true);
+    connect(toggleAct, &QAction::toggled, edit, [edit](bool visible) {
+        edit->setEchoMode(visible ? QLineEdit::Normal : QLineEdit::Password);
+    });
+}
+
 void LoginView::setRegisterMode(bool enabled) {
     ui->labelFullName->setVisible(enabled);
     ui->editFullName->setVisible(enabled);
@@ -30,12 +43,15 @@ void LoginView::setRegisterMode(bool enabled) {
     ui->btnCancelRegister->setVisible(enabled);
     ui->btnLogin->setVisible(!enabled);
     ui->btnRegister->setVisible(!enabled);
-    ui->labelWelcome->setText(enabled ? QStringLiteral("注册系统操作员账号") : QStringLiteral("欢迎使用诊疗测试系统"));
+    ui->labelWelcome->setText(enabled ? QStringLiteral("注册操作员账号") : QStringLiteral("操作员安全登录"));
+    ui->labelFormSub->setText(enabled ? QStringLiteral("填写以下信息创建新的工作站登录凭据") : QStringLiteral("请使用医院工作站授权账号登录系统"));
 }
 
 void LoginView::setHintMessage(const QString& text, bool isError) {
     ui->labelHint->setText(text);
-    ui->labelHint->setStyleSheet(isError ? QStringLiteral("color: #DC2626;") : QStringLiteral("color: #16A34A;"));
+    ui->labelHint->setProperty("state", isError ? QStringLiteral("error") : QStringLiteral("ok"));
+    ui->labelHint->setVisible(!text.isEmpty());
+    style()->polish(ui->labelHint);
 }
 
 void LoginView::onLoginClicked() {
@@ -54,7 +70,7 @@ void LoginView::onLoginClicked() {
 
     const QString status = IDatabase::getInstance().userLogin(userName, password);
     if (status == QStringLiteral("loginOK")) {
-        setHintMessage(QStringLiteral("登录成功。"), false);
+        setHintMessage(QStringLiteral("验证通过，正在进入工作台..."), false);
         emit loginSuccess();
     }
     else if (status == QStringLiteral("wrongUsername")) {
@@ -112,5 +128,5 @@ void LoginView::onSubmitRegisterClicked() {
 
 void LoginView::onCancelRegisterClicked() {
     setRegisterMode(false);
-    ui->labelHint->clear();
+    setHintMessage(QString(), false);
 }

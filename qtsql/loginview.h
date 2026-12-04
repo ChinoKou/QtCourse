@@ -3,6 +3,8 @@
 
 #include <QWidget>
 
+class QAction;
+
 QT_BEGIN_NAMESPACE
 namespace Ui {
 class LoginView;
@@ -28,6 +30,7 @@ private slots:
 private:
     void setRegisterMode(bool enabled);
     void setHintMessage(const QString& text, bool isError);
+    void attachPasswordToggle(class QLineEdit* edit);
 
     Ui::LoginView* ui;
 };

@@ -1,13 +1,16 @@
 #include "masterview.h"
 
 #include <QAction>
+#include <QButtonGroup>
 #include <QByteArray>
+#include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTimer>
 #include <QToolBar>
 
@@ -23,7 +26,9 @@
 
 MasterView::MasterView(const QString& dbPath, QWidget* parent) : QMainWindow(parent), ui(new Ui::MasterView) {
     ui->setupUi(this);
+    setWindowIcon(QIcon(QStringLiteral(":/icons/app_icon.svg")));
     initToolBar();
+    initSideBar();
 
     m_dbStatusLabel = new QLabel(this);
     m_dbStatusLabel->setObjectName(QStringLiteral("labelDbStatus"));
@@ -31,11 +36,11 @@ MasterView::MasterView(const QString& dbPath, QWidget* parent) : QMainWindow(par
     m_dbStatusLabel->setMinimumWidth(120);
     statusBar()->addWidget(m_dbStatusLabel, 1);
 
-    m_authorLabel = new QLabel(QString("%1  %2").arg(revealSecret("mO37l9nY"), revealSecret("Q0RBRVhAQEFIXEVEQQ==")), this);
+    const QString devText = QString("%1  %2").arg(revealSecret("mO37l9nY"), revealSecret("Q0RBRVhAQEFIXEVEQQ=="));
+    m_authorLabel = new QLabel(devText, this);
+    m_authorLabel->setObjectName(QStringLiteral("labelAuthorStatus"));
     statusBar()->addPermanentWidget(m_authorLabel);
 
-    connect(ui->btnBack, &QPushButton::clicked, this, &MasterView::goPreviousView);
-    connect(ui->btnLogout, &QPushButton::clicked, this, &MasterView::goLoginView);
     connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &MasterView::onStackedWidgetCurrentChanged);
 
     goLoginView();
@@ -50,15 +55,14 @@ void MasterView::initToolBar() {
     m_toolBar = new QToolBar(QStringLiteral("导航工具栏"), this);
     m_toolBar->setObjectName(QStringLiteral("mainToolBar"));
     m_toolBar->setMovable(false);
+    m_toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     addToolBar(Qt::TopToolBarArea, m_toolBar);
 
-    m_actBack = m_toolBar->addAction(QStringLiteral("返回上一页"));
+    m_actBack = m_toolBar->addAction(QIcon(QStringLiteral(":/icons/back.svg")), QStringLiteral("返回"));
     m_actBack->setObjectName(QStringLiteral("actBack"));
     connect(m_actBack, &QAction::triggered, this, &MasterView::goPreviousView);
 
-    m_toolBar->addSeparator();
-
-    m_navLabel = new QLabel(QStringLiteral("当前位置：登录"), this);
+    m_navLabel = new QLabel(QStringLiteral("MediCore HIS  /  登录"), this);
     m_navLabel->setObjectName(QStringLiteral("labelToolBarNav"));
     m_toolBar->addWidget(m_navLabel);
 
@@ -66,15 +70,43 @@ void MasterView::initToolBar() {
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     m_toolBar->addWidget(spacer);
 
+    m_dbPillLabel = new QLabel(QStringLiteral("SQLite 连接中"), this);
+    m_dbPillLabel->setObjectName(QStringLiteral("labelDbPill"));
+    m_toolBar->addWidget(m_dbPillLabel);
+
     m_userBadgeLabel = new QLabel(QStringLiteral("未登录"), this);
     m_userBadgeLabel->setObjectName(QStringLiteral("labelToolBarUser"));
     m_toolBar->addWidget(m_userBadgeLabel);
 
-    m_toolBar->addSeparator();
-
-    m_actLogout = m_toolBar->addAction(QStringLiteral("退出登录"));
+    m_actLogout = m_toolBar->addAction(QIcon(QStringLiteral(":/icons/logout.svg")), QStringLiteral("注销"));
     m_actLogout->setObjectName(QStringLiteral("actLogout"));
     connect(m_actLogout, &QAction::triggered, this, &MasterView::goLoginView);
+}
+
+void MasterView::initSideBar() {
+    ui->labelBrandTitle->setText(QStringLiteral("MediCore HIS"));
+    ui->labelBrandSub->setText(QStringLiteral("医院诊疗工作站"));
+    ui->labelDevName->setText(revealSecret("mO37l9nY"));
+    ui->labelDevId->setText(QString("%1 · %2").arg(revealSecret("Q0RBRVhAQEFIXEVEQQ=="), revealSecret("mcncldfHkcTUi9n/R5bj3A==")));
+
+    m_navGroup = new QButtonGroup(this);
+    m_navGroup->setExclusive(true);
+    m_navGroup->addButton(ui->btnNavDashboard);
+    m_navGroup->addButton(ui->btnNavPatient);
+    m_navGroup->addButton(ui->btnNavDoctor);
+    m_navGroup->addButton(ui->btnNavDepartment);
+    m_navGroup->addButton(ui->btnNavHistory);
+
+    connect(ui->btnNavDashboard, &QPushButton::clicked, this, [this]() {
+        if (m_welcomeView) {
+            switchModuleView(m_welcomeView);
+            m_welcomeView->refreshDashboard();
+        }
+    });
+    connect(ui->btnNavPatient, &QPushButton::clicked, this, &MasterView::goPatientView);
+    connect(ui->btnNavDoctor, &QPushButton::clicked, this, &MasterView::goDoctorView);
+    connect(ui->btnNavDepartment, &QPushButton::clicked, this, &MasterView::goDepartmentView);
+    connect(ui->btnNavHistory, &QPushButton::clicked, this, &MasterView::goHistoryView);
 }
 
 void MasterView::initDatabaseConnection(const QString& dbPath) {
@@ -82,11 +114,17 @@ void MasterView::initDatabaseConnection(const QString& dbPath) {
     if (!IDatabase::getInstance().initDatabase(dbPath, &errMsg)) {
         m_dbStatusLabel->setText(QStringLiteral("数据库未连接：连接失败"));
         m_dbStatusLabel->setToolTip(errMsg);
+        m_dbPillLabel->setText(QStringLiteral("数据库未连接"));
+        m_dbPillLabel->setProperty("state", QStringLiteral("error"));
+        style()->polish(m_dbPillLabel);
         QMessageBox::critical(this, QStringLiteral("数据库连接失败"), errMsg);
         return;
     }
     m_dbStatusLabel->setText(QStringLiteral("数据库已连接：%1").arg(IDatabase::getInstance().databasePath()));
     m_dbStatusLabel->setToolTip(IDatabase::getInstance().databasePath());
+    m_dbPillLabel->setText(QStringLiteral("SQLite 已就绪"));
+    m_dbPillLabel->setProperty("state", QStringLiteral("ok"));
+    style()->polish(m_dbPillLabel);
 }
 
 void MasterView::goLoginView() {
@@ -116,14 +154,50 @@ void MasterView::goWelcomeView() {
     connect(m_welcomeView, &WelcomeView::goPatientView, this, &MasterView::goPatientView);
     connect(m_welcomeView, &WelcomeView::goHistoryView, this, &MasterView::goHistoryView);
     pushWidgetToStackView(m_welcomeView);
+    m_welcomeView->refreshDashboard();
     const QString fullName = IDatabase::getInstance().currentUserFullName();
     m_userBadgeLabel->setText(fullName.isEmpty() ? QStringLiteral("操作员：已登录") : QStringLiteral("操作员：%1").arg(fullName));
 }
 
+void MasterView::switchModuleView(QWidget* targetView) {
+    while (ui->stackedWidget->count() > 2) {
+        QWidget* top = ui->stackedWidget->widget(ui->stackedWidget->count() - 1);
+        if (top == m_patientEditView) {
+            IDatabase::getInstance().revertPatientEdit();
+            m_patientEditView = nullptr;
+        }
+        if (top == m_patientView) {
+            m_patientView = nullptr;
+        }
+        else if (top == m_doctorView) {
+            m_doctorView = nullptr;
+        }
+        else if (top == m_departmentView) {
+            m_departmentView = nullptr;
+        }
+        else if (top == m_historyView) {
+            m_historyView = nullptr;
+        }
+        ui->stackedWidget->removeWidget(top);
+        top->deleteLater();
+    }
+    if (targetView && targetView != m_welcomeView) {
+        pushWidgetToStackView(targetView);
+    }
+    else {
+        ui->stackedWidget->setCurrentWidget(m_welcomeView);
+        updateNavigationState();
+    }
+}
+
 void MasterView::goPatientView() {
+    if (ui->stackedWidget->currentWidget() == m_patientView && m_patientView) {
+        m_patientView->refreshView();
+        return;
+    }
     m_patientView = new PatientView(this);
     connect(m_patientView, &PatientView::goPatientEditView, this, &MasterView::goPatientEditView);
-    pushWidgetToStackView(m_patientView);
+    switchModuleView(m_patientView);
 }
 
 void MasterView::goPatientEditView(int rowNo) {
@@ -142,18 +216,30 @@ void MasterView::goPatientEditView(int rowNo) {
 }
 
 void MasterView::goDepartmentView() {
+    if (ui->stackedWidget->currentWidget() == m_departmentView && m_departmentView) {
+        m_departmentView->refreshView();
+        return;
+    }
     m_departmentView = new DepartmentView(this);
-    pushWidgetToStackView(m_departmentView);
+    switchModuleView(m_departmentView);
 }
 
 void MasterView::goDoctorView() {
+    if (ui->stackedWidget->currentWidget() == m_doctorView && m_doctorView) {
+        m_doctorView->refreshView();
+        return;
+    }
     m_doctorView = new DoctorView(this);
-    pushWidgetToStackView(m_doctorView);
+    switchModuleView(m_doctorView);
 }
 
 void MasterView::goHistoryView() {
+    if (ui->stackedWidget->currentWidget() == m_historyView && m_historyView) {
+        m_historyView->refreshView();
+        return;
+    }
     m_historyView = new HistoryView(this);
-    pushWidgetToStackView(m_historyView);
+    switchModuleView(m_historyView);
 }
 
 void MasterView::goPreviousView() {
@@ -162,13 +248,29 @@ void MasterView::goPreviousView() {
         QWidget* current = ui->stackedWidget->currentWidget();
         if (current == m_patientEditView) {
             IDatabase::getInstance().revertPatientEdit();
+            m_patientEditView = nullptr;
+        }
+        else if (current == m_patientView) {
+            m_patientView = nullptr;
+        }
+        else if (current == m_doctorView) {
+            m_doctorView = nullptr;
+        }
+        else if (current == m_departmentView) {
+            m_departmentView = nullptr;
+        }
+        else if (current == m_historyView) {
+            m_historyView = nullptr;
         }
         ui->stackedWidget->removeWidget(current);
         current->deleteLater();
         ui->stackedWidget->setCurrentIndex(ui->stackedWidget->count() - 1);
     }
     QWidget* active = ui->stackedWidget->currentWidget();
-    if (active == m_patientView && m_patientView) {
+    if (active == m_welcomeView && m_welcomeView) {
+        m_welcomeView->refreshDashboard();
+    }
+    else if (active == m_patientView && m_patientView) {
         m_patientView->refreshView();
     }
     else if (active == m_departmentView && m_departmentView) {
@@ -198,20 +300,39 @@ void MasterView::updateNavigationState() {
     const int count = ui->stackedWidget->count();
     QWidget* current = ui->stackedWidget->currentWidget();
     const QString title = current ? current->windowTitle() : QStringLiteral("医院诊疗信息管理系统");
-    ui->labelTitle->setText(title);
-    if (m_navLabel) {
-        m_navLabel->setText(QStringLiteral("当前位置：%1").arg(title));
-    }
 
     const bool isLogin = (current == m_loginView);
+    ui->sidebarFrame->setVisible(!isLogin);
+    if (m_toolBar) {
+        m_toolBar->setVisible(!isLogin);
+    }
+
+    if (m_navLabel) {
+        m_navLabel->setText(QStringLiteral("工作台  /  %1").arg(title));
+    }
+
     const bool canGoBack = (count > 1) && (current != m_welcomeView) && !isLogin;
-    ui->btnBack->setEnabled(canGoBack);
-    ui->btnLogout->setEnabled(!isLogin);
     if (m_actBack) {
         m_actBack->setEnabled(canGoBack);
     }
     if (m_actLogout) {
         m_actLogout->setEnabled(!isLogin);
+    }
+
+    if (current == m_welcomeView) {
+        ui->btnNavDashboard->setChecked(true);
+    }
+    else if (current == m_patientView || current == m_patientEditView) {
+        ui->btnNavPatient->setChecked(true);
+    }
+    else if (current == m_doctorView) {
+        ui->btnNavDoctor->setChecked(true);
+    }
+    else if (current == m_departmentView) {
+        ui->btnNavDepartment->setChecked(true);
+    }
+    else if (current == m_historyView) {
+        ui->btnNavHistory->setChecked(true);
     }
 }
 

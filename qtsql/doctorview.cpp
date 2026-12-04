@@ -30,6 +30,7 @@ DoctorView::DoctorView(QWidget* parent) : QWidget(parent), ui(new Ui::DoctorView
         ui->tableView->setItemDelegate(new QSqlRelationalDelegate(ui->tableView));
         ui->tableView->setAlternatingRowColors(true);
         ui->tableView->verticalHeader()->setVisible(false);
+        ui->tableView->verticalHeader()->setDefaultSectionSize(38);
         ui->tableView->setColumnHidden(model->fieldIndex(QStringLiteral("ID")), true);
         ui->tableView->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
         ui->tableView->horizontalHeader()->setStretchLastSection(true);
