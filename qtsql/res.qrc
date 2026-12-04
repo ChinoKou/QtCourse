@@ -20,5 +20,7 @@
         <file>icons/theme.svg</file>
         <file>icons/eye.svg</file>
         <file>icons/database.svg</file>
+        <file>themes/medical-light.qss</file>
+        <file>themes/medical-dark.qss</file>
     </qresource>
 </RCC>

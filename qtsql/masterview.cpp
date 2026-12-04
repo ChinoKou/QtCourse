@@ -3,14 +3,18 @@
 #include <QAction>
 #include <QButtonGroup>
 #include <QByteArray>
+#include <QFile>
+#include <QGuiApplication>
 #include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QStyle>
+#include <QStyleHints>
 #include <QTimer>
 #include <QToolBar>
 
@@ -42,7 +46,9 @@ MasterView::MasterView(const QString& dbPath, QWidget* parent) : QMainWindow(par
     statusBar()->addPermanentWidget(m_authorLabel);
 
     connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &MasterView::onStackedWidgetCurrentChanged);
+    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &MasterView::applyColorScheme);
 
+    applyColorScheme(QGuiApplication::styleHints()->colorScheme());
     goLoginView();
     QTimer::singleShot(0, this, [this, dbPath]() { initDatabaseConnection(dbPath); });
 }
@@ -78,9 +84,32 @@ void MasterView::initToolBar() {
     m_userBadgeLabel->setObjectName(QStringLiteral("labelToolBarUser"));
     m_toolBar->addWidget(m_userBadgeLabel);
 
+    m_actTheme = m_toolBar->addAction(QIcon(QStringLiteral(":/icons/theme.svg")), QStringLiteral("深色模式"));
+    m_actTheme->setObjectName(QStringLiteral("actTheme"));
+    m_actTheme->setCheckable(true);
+    connect(m_actTheme, &QAction::toggled, this, &MasterView::onToggleDarkTheme);
+
     m_actLogout = m_toolBar->addAction(QIcon(QStringLiteral(":/icons/logout.svg")), QStringLiteral("注销"));
     m_actLogout->setObjectName(QStringLiteral("actLogout"));
     connect(m_actLogout, &QAction::triggered, this, &MasterView::goLoginView);
+}
+
+void MasterView::onToggleDarkTheme(bool dark) {
+    applyColorScheme(dark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+}
+
+void MasterView::applyColorScheme(Qt::ColorScheme scheme) {
+    const bool isDark = (scheme == Qt::ColorScheme::Dark);
+    if (m_actTheme) {
+        const QSignalBlocker blocker(m_actTheme);
+        m_actTheme->setChecked(isDark);
+        m_actTheme->setText(isDark ? QStringLiteral("浅色模式") : QStringLiteral("深色模式"));
+    }
+    const QString qssPath = isDark ? QStringLiteral(":/themes/medical-dark.qss") : QStringLiteral(":/themes/medical-light.qss");
+    QFile file(qssPath);
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        setStyleSheet(QString::fromUtf8(file.readAll()));
+    }
 }
 
 void MasterView::initSideBar() {

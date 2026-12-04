@@ -40,6 +40,8 @@ public slots:
     void goHistoryView();
     void goPreviousView();
     void onStackedWidgetCurrentChanged(int index);
+    void onToggleDarkTheme(bool dark);
+    void applyColorScheme(Qt::ColorScheme scheme);
 
 private:
     static QString revealSecret(const char* encoded);
@@ -53,6 +55,7 @@ private:
     Ui::MasterView* ui;
     QToolBar* m_toolBar = nullptr;
     QAction* m_actBack = nullptr;
+    QAction* m_actTheme = nullptr;
     QAction* m_actLogout = nullptr;
     QLabel* m_navLabel = nullptr;
     QLabel* m_dbPillLabel = nullptr;
