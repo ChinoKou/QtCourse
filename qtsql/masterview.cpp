@@ -132,6 +132,9 @@ void MasterView::goPreviousView() {
         current->deleteLater();
         ui->stackedWidget->setCurrentIndex(ui->stackedWidget->count() - 1);
     }
+    if (ui->stackedWidget->currentWidget() == m_patientView && m_patientView) {
+        m_patientView->refreshView();
+    }
     updateNavigationState();
 }
 

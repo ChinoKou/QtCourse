@@ -32,6 +32,8 @@ public:
 
     QSqlTableModel* patientTabModel() const;
     QItemSelectionModel* patientSelection() const;
+    bool searchPatient(const QString& keyword);
+    bool deleteCurrentPatient(QString* deletedName = nullptr, QString* errorMessage = nullptr);
 
 private:
     explicit IDatabase(QObject* parent = nullptr);

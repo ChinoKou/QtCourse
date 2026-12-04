@@ -23,6 +23,8 @@ qt_add_executable(qtsql
     patientview.cpp
     patientview.h
     patientview.ui
+    patientdelegate.cpp
+    patientdelegate.h
     patienteditview.cpp
     patienteditview.h
     patienteditview.ui

@@ -16,8 +16,18 @@ public:
     explicit PatientView(QWidget* parent = nullptr);
     ~PatientView() override;
 
+    void refreshView();
+
 signals:
     void goPatientEditView(int rowNo);
+
+private slots:
+    void onSearchClicked();
+    void onResetClicked();
+    void onAddClicked();
+    void onDeleteClicked();
+    void onEditClicked();
+    void updateActionStates();
 
 private:
     Ui::PatientView* ui;

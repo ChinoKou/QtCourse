@@ -7,6 +7,7 @@
 #include <QSet>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QSqlRecord>
 #include <QSqlTableModel>
 #include <QStringList>
 #include <QUuid>
@@ -200,6 +201,16 @@ bool IDatabase::initPatientModel(QString* errorMessage) {
     m_patientTabModel->setTable(QStringLiteral("Patient"));
     m_patientTabModel->setEditStrategy(QSqlTableModel::OnManualSubmit);
     m_patientTabModel->setSort(m_patientTabModel->fieldIndex(QStringLiteral("CREATEDTIMESTAMP")), Qt::DescendingOrder);
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("ID")), Qt::Horizontal, QStringLiteral("编号"));
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("ID_CARD")), Qt::Horizontal, QStringLiteral("身份证号"));
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("NAME")), Qt::Horizontal, QStringLiteral("姓名"));
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("SEX")), Qt::Horizontal, QStringLiteral("性别"));
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("DOB")), Qt::Horizontal, QStringLiteral("出生日期"));
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("HEIGHT")), Qt::Horizontal, QStringLiteral("身高(cm)"));
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("WEIGHT")), Qt::Horizontal, QStringLiteral("体重(kg)"));
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("MOBILEPHONE")), Qt::Horizontal, QStringLiteral("手机号"));
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("AGE")), Qt::Horizontal, QStringLiteral("年龄"));
+    m_patientTabModel->setHeaderData(m_patientTabModel->fieldIndex(QStringLiteral("CREATEDTIMESTAMP")), Qt::Horizontal, QStringLiteral("建档时间"));
     if (!m_patientTabModel->select()) {
         m_lastError = QStringLiteral("加载 Patient 数据模型失败：%1").arg(m_patientTabModel->lastError().text());
         if (errorMessage) {
@@ -208,6 +219,61 @@ bool IDatabase::initPatientModel(QString* errorMessage) {
         return false;
     }
     m_patientSelection = new QItemSelectionModel(m_patientTabModel, this);
+    return true;
+}
+
+bool IDatabase::searchPatient(const QString& keyword) {
+    if (!m_connected || !m_patientTabModel) {
+        return false;
+    }
+    QString trimmed = keyword.trimmed();
+    if (trimmed.isEmpty()) {
+        m_patientTabModel->setFilter(QString());
+    }
+    else {
+        trimmed.replace(QLatin1Char('\''), QStringLiteral("''"));
+        const QString filter = QStringLiteral("NAME LIKE '%%1%' OR ID_CARD LIKE '%%1%' OR MOBILEPHONE LIKE '%%1%'").arg(trimmed);
+        m_patientTabModel->setFilter(filter);
+    }
+    if (!m_patientTabModel->select()) {
+        m_lastError = m_patientTabModel->lastError().text();
+        return false;
+    }
+    return true;
+}
+
+bool IDatabase::deleteCurrentPatient(QString* deletedName, QString* errorMessage) {
+    if (!m_connected || !m_patientTabModel || !m_patientSelection) {
+        m_lastError = QStringLiteral("数据库未连接，无法删除记录。");
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+    const QModelIndex curIndex = m_patientSelection->currentIndex();
+    if (!curIndex.isValid()) {
+        m_lastError = QStringLiteral("请先选择一条患者记录。");
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+
+    const int row = curIndex.row();
+    const QString name = m_patientTabModel->record(row).value(QStringLiteral("NAME")).toString();
+    if (deletedName) {
+        *deletedName = name;
+    }
+    if (!m_patientTabModel->removeRow(row) || !m_patientTabModel->submitAll()) {
+        m_lastError = QStringLiteral("删除患者记录失败：%1").arg(m_patientTabModel->lastError().text());
+        m_patientTabModel->revertAll();
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+    m_patientTabModel->select();
+    m_patientSelection->clearSelection();
     return true;
 }
 
