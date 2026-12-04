@@ -34,6 +34,10 @@ public:
     QItemSelectionModel* patientSelection() const;
     bool searchPatient(const QString& keyword);
     bool deleteCurrentPatient(QString* deletedName = nullptr, QString* errorMessage = nullptr);
+    int addNewPatient();
+    bool submitPatientEdit(QString* errorMessage = nullptr);
+    void revertPatientEdit();
+    bool isIdCardDuplicate(const QString& idCard, const QString& excludeId) const;
 
 private:
     explicit IDatabase(QObject* parent = nullptr);

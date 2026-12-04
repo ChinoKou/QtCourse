@@ -44,6 +44,12 @@
      </item>
      <item row="0" column="1">
       <widget class="QLineEdit" name="editId">
+       <property name="minimumSize">
+        <size>
+         <width>280</width>
+         <height>26</height>
+        </size>
+       </property>
        <property name="readOnly">
         <bool>true</bool>
        </property>
@@ -57,7 +63,11 @@
       </widget>
      </item>
      <item row="1" column="1">
-      <widget class="QLineEdit" name="editName"/>
+      <widget class="QLineEdit" name="editName">
+       <property name="placeholderText">
+        <string>请输入患者姓名（必填）</string>
+       </property>
+      </widget>
      </item>
      <item row="2" column="0">
       <widget class="QLabel" name="labelIdCard">
@@ -67,7 +77,11 @@
       </widget>
      </item>
      <item row="2" column="1">
-      <widget class="QLineEdit" name="editIdCard"/>
+      <widget class="QLineEdit" name="editIdCard">
+       <property name="placeholderText">
+        <string>请输入 18 位身份证号</string>
+       </property>
+      </widget>
      </item>
      <item row="3" column="0">
       <widget class="QLabel" name="labelSex">
@@ -115,13 +129,27 @@
       </widget>
      </item>
      <item row="5" column="0">
+      <widget class="QLabel" name="labelAge">
+       <property name="text">
+        <string>计算年龄：</string>
+       </property>
+      </widget>
+     </item>
+     <item row="5" column="1">
+      <widget class="QLabel" name="labelAgeValue">
+       <property name="text">
+        <string>26 岁</string>
+       </property>
+      </widget>
+     </item>
+     <item row="6" column="0">
       <widget class="QLabel" name="labelHeight">
        <property name="text">
         <string>身高：</string>
        </property>
       </widget>
      </item>
-     <item row="5" column="1">
+     <item row="6" column="1">
       <widget class="QDoubleSpinBox" name="spinHeight">
        <property name="decimals">
         <number>1</number>
@@ -134,14 +162,14 @@
        </property>
       </widget>
      </item>
-     <item row="6" column="0">
+     <item row="7" column="0">
       <widget class="QLabel" name="labelWeight">
        <property name="text">
         <string>体重：</string>
        </property>
       </widget>
      </item>
-     <item row="6" column="1">
+     <item row="7" column="1">
       <widget class="QDoubleSpinBox" name="spinWeight">
        <property name="decimals">
         <number>1</number>
@@ -154,15 +182,29 @@
        </property>
       </widget>
      </item>
-     <item row="7" column="0">
+     <item row="8" column="0">
       <widget class="QLabel" name="labelPhone">
        <property name="text">
         <string>手机号：</string>
        </property>
       </widget>
      </item>
-     <item row="7" column="1">
-      <widget class="QLineEdit" name="editPhone"/>
+     <item row="8" column="1">
+      <widget class="QLineEdit" name="editPhone">
+       <property name="placeholderText">
+        <string>请输入 11 位手机号码</string>
+       </property>
+      </widget>
+     </item>
+     <item row="9" column="1">
+      <widget class="QLabel" name="labelValidation">
+       <property name="text">
+        <string/>
+       </property>
+       <property name="wordWrap">
+        <bool>true</bool>
+       </property>
+      </widget>
      </item>
     </layout>
    </item>
@@ -203,10 +245,10 @@
       <enum>Qt::Orientation::Horizontal</enum>
      </property>
      <property name="sizeHint" stdset="0">
-      <size>
-       <width>40</width>
-       <height>20</height>
-      </size>
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
      </property>
     </spacer>
    </item>

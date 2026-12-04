@@ -118,8 +118,15 @@ void MasterView::goPatientView() {
 }
 
 void MasterView::goPatientEditView(int rowNo) {
-    Q_UNUSED(rowNo);
-    m_patientEditView = new PatientEditView(this);
+    int targetRow = rowNo;
+    if (targetRow < 0) {
+        targetRow = IDatabase::getInstance().addNewPatient();
+        if (targetRow < 0) {
+            QMessageBox::critical(this, QStringLiteral("新增失败"), IDatabase::getInstance().lastError());
+            return;
+        }
+    }
+    m_patientEditView = new PatientEditView(targetRow, this);
     connect(m_patientEditView, &PatientEditView::goPreviousView, this, &MasterView::goPreviousView);
     pushWidgetToStackView(m_patientEditView);
 }
@@ -128,6 +135,9 @@ void MasterView::goPreviousView() {
     const int count = ui->stackedWidget->count();
     if (count > 1) {
         QWidget* current = ui->stackedWidget->currentWidget();
+        if (current == m_patientEditView) {
+            IDatabase::getInstance().revertPatientEdit();
+        }
         ui->stackedWidget->removeWidget(current);
         current->deleteLater();
         ui->stackedWidget->setCurrentIndex(ui->stackedWidget->count() - 1);

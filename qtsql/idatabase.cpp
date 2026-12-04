@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QFile>
 #include <QItemSelectionModel>
 #include <QSet>
@@ -275,6 +276,71 @@ bool IDatabase::deleteCurrentPatient(QString* deletedName, QString* errorMessage
     m_patientTabModel->select();
     m_patientSelection->clearSelection();
     return true;
+}
+
+int IDatabase::addNewPatient() {
+    if (!m_connected || !m_patientTabModel) {
+        return -1;
+    }
+    const int curRow = m_patientTabModel->rowCount();
+    if (!m_patientTabModel->insertRow(curRow)) {
+        m_lastError = m_patientTabModel->lastError().text();
+        return -1;
+    }
+    const auto setField = [&](const QString& fieldName, const QVariant& value) {
+        const int col = m_patientTabModel->fieldIndex(fieldName);
+        if (col >= 0) {
+            m_patientTabModel->setData(m_patientTabModel->index(curRow, col), value);
+        }
+    };
+    setField(QStringLiteral("ID"), QUuid::createUuid().toString(QUuid::WithoutBraces));
+    setField(QStringLiteral("SEX"), 1);
+    setField(QStringLiteral("DOB"), QStringLiteral("2000-01-01"));
+    setField(QStringLiteral("HEIGHT"), 170.0);
+    setField(QStringLiteral("WEIGHT"), 60.0);
+    setField(QStringLiteral("AGE"), 26);
+    setField(QStringLiteral("CREATEDTIMESTAMP"), QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")));
+    return curRow;
+}
+
+bool IDatabase::submitPatientEdit(QString* errorMessage) {
+    if (!m_connected || !m_patientTabModel) {
+        m_lastError = QStringLiteral("数据库未连接，无法保存患者记录。");
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+    if (!m_patientTabModel->submitAll()) {
+        m_lastError = QStringLiteral("提交患者记录失败：%1").arg(m_patientTabModel->lastError().text());
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+    m_patientTabModel->select();
+    return true;
+}
+
+void IDatabase::revertPatientEdit() {
+    if (m_patientTabModel) {
+        m_patientTabModel->revertAll();
+        m_patientTabModel->select();
+    }
+}
+
+bool IDatabase::isIdCardDuplicate(const QString& idCard, const QString& excludeId) const {
+    if (!m_connected) {
+        return false;
+    }
+    QSqlQuery query(database());
+    query.prepare(QStringLiteral("SELECT COUNT(*) FROM Patient WHERE ID_CARD = :idCard AND ID <> :excludeId;"));
+    query.bindValue(QStringLiteral(":idCard"), idCard.trimmed());
+    query.bindValue(QStringLiteral(":excludeId"), excludeId.trimmed());
+    if (!query.exec() || !query.next()) {
+        return false;
+    }
+    return query.value(0).toInt() > 0;
 }
 
 QString IDatabase::userLogin(const QString& userName, const QString& password) {
