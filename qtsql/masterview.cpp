@@ -1,25 +1,146 @@
 #include "masterview.h"
 
+#include <QAction>
 #include <QByteArray>
 #include <QLabel>
+#include <QPushButton>
+#include <QSizePolicy>
+#include <QStackedWidget>
 #include <QStatusBar>
+#include <QToolBar>
 
 #include "loginview.h"
+#include "patienteditview.h"
+#include "patientview.h"
 #include "ui_masterview.h"
+#include "welcomeview.h"
 
 MasterView::MasterView(QWidget* parent) : QMainWindow(parent), ui(new Ui::MasterView) {
     ui->setupUi(this);
+    initToolBar();
+
     m_authorLabel = new QLabel(QString("%1  %2").arg(revealSecret("mO37l9nY"), revealSecret("Q0RBRVhAQEFIXEVEQQ==")), this);
     statusBar()->addPermanentWidget(m_authorLabel);
 
-    auto* loginView = new LoginView(this);
-    ui->stackedWidget->addWidget(loginView);
-    ui->stackedWidget->setCurrentWidget(loginView);
-    ui->labelTitle->setText(loginView->windowTitle());
+    connect(ui->btnBack, &QPushButton::clicked, this, &MasterView::goPreviousView);
+    connect(ui->btnLogout, &QPushButton::clicked, this, &MasterView::goLoginView);
+    connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &MasterView::onStackedWidgetCurrentChanged);
+
+    goLoginView();
 }
 
 MasterView::~MasterView() {
     delete ui;
+}
+
+void MasterView::initToolBar() {
+    m_toolBar = new QToolBar(QStringLiteral("导航工具栏"), this);
+    m_toolBar->setObjectName(QStringLiteral("mainToolBar"));
+    m_toolBar->setMovable(false);
+    addToolBar(Qt::TopToolBarArea, m_toolBar);
+
+    m_actBack = m_toolBar->addAction(QStringLiteral("返回上一页"));
+    m_actBack->setObjectName(QStringLiteral("actBack"));
+    connect(m_actBack, &QAction::triggered, this, &MasterView::goPreviousView);
+
+    m_toolBar->addSeparator();
+
+    m_navLabel = new QLabel(QStringLiteral("当前位置：登录"), this);
+    m_navLabel->setObjectName(QStringLiteral("labelToolBarNav"));
+    m_toolBar->addWidget(m_navLabel);
+
+    auto* spacer = new QWidget(this);
+    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_toolBar->addWidget(spacer);
+
+    m_userBadgeLabel = new QLabel(QStringLiteral("未登录"), this);
+    m_userBadgeLabel->setObjectName(QStringLiteral("labelToolBarUser"));
+    m_toolBar->addWidget(m_userBadgeLabel);
+
+    m_toolBar->addSeparator();
+
+    m_actLogout = m_toolBar->addAction(QStringLiteral("退出登录"));
+    m_actLogout->setObjectName(QStringLiteral("actLogout"));
+    connect(m_actLogout, &QAction::triggered, this, &MasterView::goLoginView);
+}
+
+void MasterView::goLoginView() {
+    while (ui->stackedWidget->count() > 0) {
+        QWidget* widget = ui->stackedWidget->widget(0);
+        ui->stackedWidget->removeWidget(widget);
+        widget->deleteLater();
+    }
+    m_welcomeView = nullptr;
+    m_patientView = nullptr;
+    m_patientEditView = nullptr;
+
+    m_loginView = new LoginView(this);
+    connect(m_loginView, &LoginView::loginSuccess, this, &MasterView::goWelcomeView);
+    pushWidgetToStackView(m_loginView);
+    m_userBadgeLabel->setText(QStringLiteral("未登录"));
+}
+
+void MasterView::goWelcomeView() {
+    m_welcomeView = new WelcomeView(this);
+    connect(m_welcomeView, &WelcomeView::goPatientView, this, &MasterView::goPatientView);
+    pushWidgetToStackView(m_welcomeView);
+    m_userBadgeLabel->setText(QStringLiteral("操作员：已登录"));
+}
+
+void MasterView::goPatientView() {
+    m_patientView = new PatientView(this);
+    connect(m_patientView, &PatientView::goPatientEditView, this, &MasterView::goPatientEditView);
+    pushWidgetToStackView(m_patientView);
+}
+
+void MasterView::goPatientEditView(int rowNo) {
+    Q_UNUSED(rowNo);
+    m_patientEditView = new PatientEditView(this);
+    connect(m_patientEditView, &PatientEditView::goPreviousView, this, &MasterView::goPreviousView);
+    pushWidgetToStackView(m_patientEditView);
+}
+
+void MasterView::goPreviousView() {
+    const int count = ui->stackedWidget->count();
+    if (count > 1) {
+        QWidget* current = ui->stackedWidget->currentWidget();
+        ui->stackedWidget->removeWidget(current);
+        current->deleteLater();
+        ui->stackedWidget->setCurrentIndex(ui->stackedWidget->count() - 1);
+    }
+    updateNavigationState();
+}
+
+void MasterView::onStackedWidgetCurrentChanged(int index) {
+    Q_UNUSED(index);
+    updateNavigationState();
+}
+
+void MasterView::pushWidgetToStackView(QWidget* widget) {
+    ui->stackedWidget->addWidget(widget);
+    ui->stackedWidget->setCurrentIndex(ui->stackedWidget->count() - 1);
+    updateNavigationState();
+}
+
+void MasterView::updateNavigationState() {
+    const int count = ui->stackedWidget->count();
+    QWidget* current = ui->stackedWidget->currentWidget();
+    const QString title = current ? current->windowTitle() : QStringLiteral("医院诊疗信息管理系统");
+    ui->labelTitle->setText(title);
+    if (m_navLabel) {
+        m_navLabel->setText(QStringLiteral("当前位置：%1").arg(title));
+    }
+
+    const bool isLogin = (current == m_loginView);
+    const bool canGoBack = (count > 1) && (current != m_welcomeView) && !isLogin;
+    ui->btnBack->setEnabled(canGoBack);
+    ui->btnLogout->setEnabled(!isLogin);
+    if (m_actBack) {
+        m_actBack->setEnabled(canGoBack);
+    }
+    if (m_actLogout) {
+        m_actLogout->setEnabled(!isLogin);
+    }
 }
 
 QString MasterView::revealSecret(const char* encoded) {
