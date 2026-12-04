@@ -12,6 +12,9 @@ class LoginView;
 class WelcomeView;
 class PatientView;
 class PatientEditView;
+class DepartmentView;
+class DoctorView;
+class HistoryView;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -31,6 +34,9 @@ public slots:
     void goWelcomeView();
     void goPatientView();
     void goPatientEditView(int rowNo);
+    void goDepartmentView();
+    void goDoctorView();
+    void goHistoryView();
     void goPreviousView();
     void onStackedWidgetCurrentChanged(int index);
 
@@ -53,6 +59,9 @@ private:
     WelcomeView* m_welcomeView = nullptr;
     PatientView* m_patientView = nullptr;
     PatientEditView* m_patientEditView = nullptr;
+    DepartmentView* m_departmentView = nullptr;
+    DoctorView* m_doctorView = nullptr;
+    HistoryView* m_historyView = nullptr;
 };
 
 #endif

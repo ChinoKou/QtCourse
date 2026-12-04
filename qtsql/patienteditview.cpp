@@ -15,7 +15,7 @@
 #include "idatabase.h"
 #include "ui_patienteditview.h"
 
-PatientEditView::PatientEditView(int rowNo, QWidget* parent) : QWidget(parent), ui(new Ui::PatientEditView), m_rowNo(rowNo) {
+PatientEditView::PatientEditView(int rowNo, bool isNewRecord, QWidget* parent) : QWidget(parent), ui(new Ui::PatientEditView), m_rowNo(rowNo), m_isNewRecord(isNewRecord) {
     ui->setupUi(this);
 
     m_dataMapper = new QDataWidgetMapper(this);
@@ -134,6 +134,8 @@ void PatientEditView::onSaveClicked() {
         return;
     }
 
+    IDatabase::getInstance().recordHistory(
+        QStringLiteral("%1患者档案：%2（身份证：%3）").arg(m_isNewRecord ? QStringLiteral("新增") : QStringLiteral("修改"), name, idCard));
     emit goPreviousView();
 }
 

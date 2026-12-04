@@ -15,7 +15,7 @@ class PatientEditView : public QWidget {
     Q_OBJECT
 
 public:
-    explicit PatientEditView(int rowNo, QWidget* parent = nullptr);
+    explicit PatientEditView(int rowNo, bool isNewRecord, QWidget* parent = nullptr);
     ~PatientEditView() override;
 
 signals:
@@ -33,6 +33,7 @@ private:
     Ui::PatientEditView* ui;
     QDataWidgetMapper* m_dataMapper = nullptr;
     int m_rowNo = -1;
+    bool m_isNewRecord = false;
 };
 
 #endif

@@ -11,6 +11,9 @@
 #include <QTimer>
 #include <QToolBar>
 
+#include "departmentview.h"
+#include "doctorview.h"
+#include "historyview.h"
 #include "idatabase.h"
 #include "loginview.h"
 #include "patienteditview.h"
@@ -96,6 +99,9 @@ void MasterView::goLoginView() {
     m_welcomeView = nullptr;
     m_patientView = nullptr;
     m_patientEditView = nullptr;
+    m_departmentView = nullptr;
+    m_doctorView = nullptr;
+    m_historyView = nullptr;
 
     m_loginView = new LoginView(this);
     connect(m_loginView, &LoginView::loginSuccess, this, &MasterView::goWelcomeView);
@@ -105,7 +111,10 @@ void MasterView::goLoginView() {
 
 void MasterView::goWelcomeView() {
     m_welcomeView = new WelcomeView(this);
+    connect(m_welcomeView, &WelcomeView::goDepartmentView, this, &MasterView::goDepartmentView);
+    connect(m_welcomeView, &WelcomeView::goDoctorView, this, &MasterView::goDoctorView);
     connect(m_welcomeView, &WelcomeView::goPatientView, this, &MasterView::goPatientView);
+    connect(m_welcomeView, &WelcomeView::goHistoryView, this, &MasterView::goHistoryView);
     pushWidgetToStackView(m_welcomeView);
     const QString fullName = IDatabase::getInstance().currentUserFullName();
     m_userBadgeLabel->setText(fullName.isEmpty() ? QStringLiteral("操作员：已登录") : QStringLiteral("操作员：%1").arg(fullName));
@@ -119,16 +128,32 @@ void MasterView::goPatientView() {
 
 void MasterView::goPatientEditView(int rowNo) {
     int targetRow = rowNo;
-    if (targetRow < 0) {
+    const bool isNew = (rowNo < 0);
+    if (isNew) {
         targetRow = IDatabase::getInstance().addNewPatient();
         if (targetRow < 0) {
             QMessageBox::critical(this, QStringLiteral("新增失败"), IDatabase::getInstance().lastError());
             return;
         }
     }
-    m_patientEditView = new PatientEditView(targetRow, this);
+    m_patientEditView = new PatientEditView(targetRow, isNew, this);
     connect(m_patientEditView, &PatientEditView::goPreviousView, this, &MasterView::goPreviousView);
     pushWidgetToStackView(m_patientEditView);
+}
+
+void MasterView::goDepartmentView() {
+    m_departmentView = new DepartmentView(this);
+    pushWidgetToStackView(m_departmentView);
+}
+
+void MasterView::goDoctorView() {
+    m_doctorView = new DoctorView(this);
+    pushWidgetToStackView(m_doctorView);
+}
+
+void MasterView::goHistoryView() {
+    m_historyView = new HistoryView(this);
+    pushWidgetToStackView(m_historyView);
 }
 
 void MasterView::goPreviousView() {
@@ -142,8 +167,18 @@ void MasterView::goPreviousView() {
         current->deleteLater();
         ui->stackedWidget->setCurrentIndex(ui->stackedWidget->count() - 1);
     }
-    if (ui->stackedWidget->currentWidget() == m_patientView && m_patientView) {
+    QWidget* active = ui->stackedWidget->currentWidget();
+    if (active == m_patientView && m_patientView) {
         m_patientView->refreshView();
+    }
+    else if (active == m_departmentView && m_departmentView) {
+        m_departmentView->refreshView();
+    }
+    else if (active == m_doctorView && m_doctorView) {
+        m_doctorView->refreshView();
+    }
+    else if (active == m_historyView && m_historyView) {
+        m_historyView->refreshView();
     }
     updateNavigationState();
 }
