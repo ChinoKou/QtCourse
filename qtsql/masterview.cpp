@@ -3,21 +3,30 @@
 #include <QAction>
 #include <QByteArray>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QTimer>
 #include <QToolBar>
 
+#include "idatabase.h"
 #include "loginview.h"
 #include "patienteditview.h"
 #include "patientview.h"
 #include "ui_masterview.h"
 #include "welcomeview.h"
 
-MasterView::MasterView(QWidget* parent) : QMainWindow(parent), ui(new Ui::MasterView) {
+MasterView::MasterView(const QString& dbPath, QWidget* parent) : QMainWindow(parent), ui(new Ui::MasterView) {
     ui->setupUi(this);
     initToolBar();
+
+    m_dbStatusLabel = new QLabel(this);
+    m_dbStatusLabel->setObjectName(QStringLiteral("labelDbStatus"));
+    m_dbStatusLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_dbStatusLabel->setMinimumWidth(120);
+    statusBar()->addWidget(m_dbStatusLabel, 1);
 
     m_authorLabel = new QLabel(QString("%1  %2").arg(revealSecret("mO37l9nY"), revealSecret("Q0RBRVhAQEFIXEVEQQ==")), this);
     statusBar()->addPermanentWidget(m_authorLabel);
@@ -27,6 +36,7 @@ MasterView::MasterView(QWidget* parent) : QMainWindow(parent), ui(new Ui::Master
     connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &MasterView::onStackedWidgetCurrentChanged);
 
     goLoginView();
+    QTimer::singleShot(0, this, [this, dbPath]() { initDatabaseConnection(dbPath); });
 }
 
 MasterView::~MasterView() {
@@ -62,6 +72,18 @@ void MasterView::initToolBar() {
     m_actLogout = m_toolBar->addAction(QStringLiteral("退出登录"));
     m_actLogout->setObjectName(QStringLiteral("actLogout"));
     connect(m_actLogout, &QAction::triggered, this, &MasterView::goLoginView);
+}
+
+void MasterView::initDatabaseConnection(const QString& dbPath) {
+    QString errMsg;
+    if (!IDatabase::getInstance().initDatabase(dbPath, &errMsg)) {
+        m_dbStatusLabel->setText(QStringLiteral("数据库未连接：连接失败"));
+        m_dbStatusLabel->setToolTip(errMsg);
+        QMessageBox::critical(this, QStringLiteral("数据库连接失败"), errMsg);
+        return;
+    }
+    m_dbStatusLabel->setText(QStringLiteral("数据库已连接：%1").arg(IDatabase::getInstance().databasePath()));
+    m_dbStatusLabel->setToolTip(IDatabase::getInstance().databasePath());
 }
 
 void MasterView::goLoginView() {

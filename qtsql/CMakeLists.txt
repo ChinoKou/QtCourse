@@ -9,6 +9,8 @@ set(CMAKE_AUTORCC ON)
 qt_add_executable(qtsql
     WIN32 MACOSX_BUNDLE
     main.cpp
+    idatabase.cpp
+    idatabase.h
     masterview.cpp
     masterview.h
     masterview.ui
@@ -24,6 +26,7 @@ qt_add_executable(qtsql
     patienteditview.cpp
     patienteditview.h
     patienteditview.ui
+    res.qrc
 )
 
 target_include_directories(qtsql

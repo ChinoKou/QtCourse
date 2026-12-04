@@ -23,7 +23,7 @@ class MasterView : public QMainWindow {
     Q_OBJECT
 
 public:
-    explicit MasterView(QWidget* parent = nullptr);
+    explicit MasterView(const QString& dbPath = QString(), QWidget* parent = nullptr);
     ~MasterView() override;
 
 public slots:
@@ -37,6 +37,7 @@ public slots:
 private:
     static QString revealSecret(const char* encoded);
     void initToolBar();
+    void initDatabaseConnection(const QString& dbPath);
     void pushWidgetToStackView(QWidget* widget);
     void updateNavigationState();
 
@@ -46,6 +47,7 @@ private:
     QAction* m_actLogout = nullptr;
     QLabel* m_navLabel = nullptr;
     QLabel* m_userBadgeLabel = nullptr;
+    QLabel* m_dbStatusLabel = nullptr;
     QLabel* m_authorLabel = nullptr;
     LoginView* m_loginView = nullptr;
     WelcomeView* m_welcomeView = nullptr;
