@@ -56,7 +56,7 @@
     <widget class="QFrame" name="editCardFrame">
      <property name="minimumSize">
       <size>
-       <width>660</width>
+       <width>700</width>
        <height>0</height>
       </size>
      </property>
@@ -110,7 +110,7 @@
            <widget class="QLineEdit" name="editId">
             <property name="minimumSize">
              <size>
-              <width>230</width>
+              <width>270</width>
               <height>34</height>
              </size>
             </property>

@@ -115,8 +115,8 @@ void MasterView::applyColorScheme(Qt::ColorScheme scheme) {
 void MasterView::initSideBar() {
     ui->labelBrandTitle->setText(QStringLiteral("MediCore HIS"));
     ui->labelBrandSub->setText(QStringLiteral("医院诊疗工作站"));
-    ui->labelDevName->setText(revealSecret("mO37l9nY"));
-    ui->labelDevId->setText(QString("%1 · %2").arg(revealSecret("Q0RBRVhAQEFIXEVEQQ=="), revealSecret("mcncldfHkcTUi9n/R5bj3A==")));
+    ui->labelDevName->setText(QStringLiteral("%1 · %2").arg(revealSecret("mO37l9nY"), revealSecret("mcncldfHkcTUi9n/R5bj3A==")));
+    ui->labelDevId->setText(revealSecret("Q0RBRVhAQEFIXEVEQQ=="));
 
     m_navGroup = new QButtonGroup(this);
     m_navGroup->setExclusive(true);

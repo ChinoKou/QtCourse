@@ -34,13 +34,13 @@
      <widget class="QFrame" name="sidebarFrame">
       <property name="minimumSize">
        <size>
-        <width>216</width>
+        <width>232</width>
         <height>0</height>
        </size>
       </property>
       <property name="maximumSize">
        <size>
-        <width>216</width>
+        <width>232</width>
         <height>16777215</height>
        </size>
       </property>
