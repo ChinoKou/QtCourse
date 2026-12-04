@@ -87,6 +87,7 @@ void MasterView::initDatabaseConnection(const QString& dbPath) {
 }
 
 void MasterView::goLoginView() {
+    IDatabase::getInstance().logoutUser();
     while (ui->stackedWidget->count() > 0) {
         QWidget* widget = ui->stackedWidget->widget(0);
         ui->stackedWidget->removeWidget(widget);
@@ -106,7 +107,8 @@ void MasterView::goWelcomeView() {
     m_welcomeView = new WelcomeView(this);
     connect(m_welcomeView, &WelcomeView::goPatientView, this, &MasterView::goPatientView);
     pushWidgetToStackView(m_welcomeView);
-    m_userBadgeLabel->setText(QStringLiteral("操作员：已登录"));
+    const QString fullName = IDatabase::getInstance().currentUserFullName();
+    m_userBadgeLabel->setText(fullName.isEmpty() ? QStringLiteral("操作员：已登录") : QStringLiteral("操作员：%1").arg(fullName));
 }
 
 void MasterView::goPatientView() {

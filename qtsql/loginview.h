@@ -19,7 +19,16 @@ public:
 signals:
     void loginSuccess();
 
+private slots:
+    void onLoginClicked();
+    void onRegisterClicked();
+    void onSubmitRegisterClicked();
+    void onCancelRegisterClicked();
+
 private:
+    void setRegisterMode(bool enabled);
+    void setHintMessage(const QString& text, bool isError);
+
     Ui::LoginView* ui;
 };
 

@@ -1,6 +1,7 @@
 #include "idatabase.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QFile>
 #include <QItemSelectionModel>
 #include <QSet>
@@ -8,6 +9,7 @@
 #include <QSqlQuery>
 #include <QSqlTableModel>
 #include <QStringList>
+#include <QUuid>
 
 IDatabase& IDatabase::getInstance() {
     static IDatabase instance;
@@ -23,9 +25,14 @@ IDatabase::~IDatabase() {
     }
 }
 
+QString IDatabase::hashPassword(const QString& plainPassword) {
+    return QString::fromLatin1(QCryptographicHash::hash(plainPassword.toUtf8(), QCryptographicHash::Sha256).toHex());
+}
+
 bool IDatabase::initDatabase(const QString& dbPath, QString* errorMessage) {
     m_connected = false;
     m_lastError.clear();
+    logoutUser();
 
     delete m_patientSelection;
     m_patientSelection = nullptr;
@@ -202,6 +209,111 @@ bool IDatabase::initPatientModel(QString* errorMessage) {
     }
     m_patientSelection = new QItemSelectionModel(m_patientTabModel, this);
     return true;
+}
+
+QString IDatabase::userLogin(const QString& userName, const QString& password) {
+    if (!m_connected) {
+        return QStringLiteral("databaseNotConnected");
+    }
+
+    QSqlQuery query(database());
+    query.prepare(QStringLiteral("SELECT ID, FULLNAME, PASSWORD FROM User WHERE USERNAME = :userName;"));
+    query.bindValue(QStringLiteral(":userName"), userName.trimmed());
+    if (!query.exec()) {
+        m_lastError = query.lastError().text();
+        return QStringLiteral("queryError");
+    }
+    if (!query.next()) {
+        return QStringLiteral("wrongUsername");
+    }
+
+    const QString storedHash = query.value(2).toString();
+    if (storedHash != hashPassword(password)) {
+        return QStringLiteral("wrongPassword");
+    }
+
+    m_currentUserId = query.value(0).toString();
+    m_currentUserFullName = query.value(1).toString();
+    m_currentUserName = userName.trimmed();
+    return QStringLiteral("loginOK");
+}
+
+bool IDatabase::registerUser(const QString& fullName, const QString& userName, const QString& password, QString* errorMessage) {
+    if (!m_connected) {
+        m_lastError = QStringLiteral("数据库未连接，无法注册用户。");
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+
+    const QString trimmedFull = fullName.trimmed();
+    const QString trimmedUser = userName.trimmed();
+    if (trimmedFull.isEmpty() || trimmedUser.isEmpty() || password.isEmpty()) {
+        m_lastError = QStringLiteral("姓名、用户名和密码不能为空。");
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+    if (password.size() < 4) {
+        m_lastError = QStringLiteral("密码长度不能少于 4 位。");
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+
+    QSqlQuery checkQuery(database());
+    checkQuery.prepare(QStringLiteral("SELECT COUNT(*) FROM User WHERE USERNAME = :userName;"));
+    checkQuery.bindValue(QStringLiteral(":userName"), trimmedUser);
+    if (!checkQuery.exec() || !checkQuery.next()) {
+        m_lastError = QStringLiteral("校验用户名失败：%1").arg(checkQuery.lastError().text());
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+    if (checkQuery.value(0).toInt() > 0) {
+        m_lastError = QStringLiteral("用户名 \"%1\" 已存在，请更换其他用户名。").arg(trimmedUser);
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+
+    QSqlQuery insertQuery(database());
+    insertQuery.prepare(QStringLiteral("INSERT INTO User (ID, FULLNAME, USERNAME, PASSWORD) VALUES (:id, :fullName, :userName, :password);"));
+    insertQuery.bindValue(QStringLiteral(":id"), QUuid::createUuid().toString(QUuid::WithoutBraces));
+    insertQuery.bindValue(QStringLiteral(":fullName"), trimmedFull);
+    insertQuery.bindValue(QStringLiteral(":userName"), trimmedUser);
+    insertQuery.bindValue(QStringLiteral(":password"), hashPassword(password));
+    if (!insertQuery.exec()) {
+        m_lastError = QStringLiteral("创建用户失败：%1").arg(insertQuery.lastError().text());
+        if (errorMessage) {
+            *errorMessage = m_lastError;
+        }
+        return false;
+    }
+    return true;
+}
+
+void IDatabase::logoutUser() {
+    m_currentUserId.clear();
+    m_currentUserFullName.clear();
+    m_currentUserName.clear();
+}
+
+QString IDatabase::currentUserId() const {
+    return m_currentUserId;
+}
+
+QString IDatabase::currentUserFullName() const {
+    return m_currentUserFullName;
+}
+
+QString IDatabase::currentUserName() const {
+    return m_currentUserName;
 }
 
 bool IDatabase::isConnected() const {

@@ -23,6 +23,13 @@ public:
     QString databasePath() const;
     QSqlDatabase database() const;
 
+    QString userLogin(const QString& userName, const QString& password);
+    bool registerUser(const QString& fullName, const QString& userName, const QString& password, QString* errorMessage = nullptr);
+    void logoutUser();
+    QString currentUserId() const;
+    QString currentUserFullName() const;
+    QString currentUserName() const;
+
     QSqlTableModel* patientTabModel() const;
     QItemSelectionModel* patientSelection() const;
 
@@ -30,6 +37,7 @@ private:
     explicit IDatabase(QObject* parent = nullptr);
     ~IDatabase() override;
 
+    static QString hashPassword(const QString& plainPassword);
     bool executeSqlResource(const QString& resourcePath, QString* errorMessage);
     bool verifySchema(QString* errorMessage);
     bool initPatientModel(QString* errorMessage);
@@ -37,6 +45,9 @@ private:
     QString m_connectionName;
     QString m_dbPath;
     QString m_lastError;
+    QString m_currentUserId;
+    QString m_currentUserFullName;
+    QString m_currentUserName;
     bool m_connected = false;
     QSqlTableModel* m_patientTabModel = nullptr;
     QItemSelectionModel* m_patientSelection = nullptr;
