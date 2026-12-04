@@ -1,7 +1,9 @@
 #include "patientdelegate.h"
 
+#include <QApplication>
 #include <QComboBox>
 #include <QPainter>
+#include <QStyle>
 #include <QStyleOptionViewItem>
 
 SexDelegate::SexDelegate(QObject* parent) : QStyledItemDelegate(parent) {
@@ -20,16 +22,14 @@ QString SexDelegate::displayText(const QVariant& value, const QLocale& locale) c
 void SexDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
     QStyleOptionViewItem opt(option);
     initStyleOption(&opt, index);
+    opt.state &= ~QStyle::State_HasFocus;
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
 
-    if (opt.state & QStyle::State_Selected) {
-        painter->fillRect(opt.rect, opt.palette.highlight());
-    }
-    else if (opt.backgroundBrush.style() != Qt::NoBrush) {
-        painter->fillRect(opt.rect, opt.backgroundBrush);
-    }
+    const QStyle* style = opt.widget ? opt.widget->style() : QApplication::style();
+    opt.text.clear();
+    style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
 
     const bool isMale = (index.data(Qt::EditRole).toInt() == 1);
     const QString label = isMale ? QStringLiteral("男") : QStringLiteral("女");

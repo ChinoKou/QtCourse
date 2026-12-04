@@ -27,6 +27,7 @@ DoctorView::DoctorView(QWidget* parent) : QWidget(parent), ui(new Ui::DoctorView
     if (model && selection) {
         ui->tableView->setModel(model);
         ui->tableView->setSelectionModel(selection);
+        ui->tableView->setFocusPolicy(Qt::NoFocus);
         ui->tableView->setItemDelegate(new QSqlRelationalDelegate(ui->tableView));
         ui->tableView->setAlternatingRowColors(true);
         ui->tableView->verticalHeader()->setVisible(false);

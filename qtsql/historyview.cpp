@@ -16,6 +16,7 @@ HistoryView::HistoryView(QWidget* parent) : QWidget(parent), ui(new Ui::HistoryV
     IDatabase& db = IDatabase::getInstance();
     if (QSqlQueryModel* model = db.historyQueryModel()) {
         ui->tableView->setModel(model);
+        ui->tableView->setFocusPolicy(Qt::NoFocus);
         ui->tableView->setAlternatingRowColors(true);
         ui->tableView->verticalHeader()->setVisible(false);
         ui->tableView->verticalHeader()->setDefaultSectionSize(38);
