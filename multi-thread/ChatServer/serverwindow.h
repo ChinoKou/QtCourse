@@ -18,9 +18,18 @@ public:
     explicit ServerWindow(QWidget* parent = nullptr);
     ~ServerWindow() override;
 
+private slots:
+    void onToggleServerClicked();
+    void onClearLogClicked();
+    void onSendNoticeClicked();
+
 private:
+    void appendLog(const QString& level, const QString& message);
+    void updateServerRunningUi(bool running);
+
     Ui::ServerWindow* ui;
     QLabel* m_authorLabel = nullptr;
+    bool m_running = false;
 };
 
 #endif
