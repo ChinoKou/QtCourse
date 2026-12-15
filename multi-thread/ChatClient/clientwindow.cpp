@@ -11,10 +11,11 @@
 #include <QStackedWidget>
 #include <QStatusBar>
 
+#include "chatclient.h"
 #include "chatprotocol.h"
 #include "ui_clientwindow.h"
 
-ClientWindow::ClientWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::ClientWindow) {
+ClientWindow::ClientWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::ClientWindow), m_client(new ChatClient(this)) {
     ui->setupUi(this);
     ui->spinServerPort->setValue(ChatProtocol::DEFAULT_PORT);
     ui->splitterChat->setStretchFactor(0, 3);
@@ -35,10 +36,16 @@ ClientWindow::ClientWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::Cl
     connect(ui->editMessage, &QLineEdit::returnPressed, this, &ClientWindow::onSendClicked);
     connect(ui->listUsers, &QListWidget::itemClicked, this, &ClientWindow::onUserListItemClicked);
 
+    connect(m_client, &ChatClient::connected, this, &ClientWindow::onSocketConnected);
+    connect(m_client, &ChatClient::disconnected, this, &ClientWindow::onSocketDisconnected);
+    connect(m_client, &ChatClient::frameReceived, this, &ClientWindow::onFrameReceived);
+    connect(m_client, &ChatClient::connectionError, this, &ClientWindow::onConnectionError);
+
     updateConnectionUi(false);
 }
 
 ClientWindow::~ClientWindow() {
+    m_client->disconnectFromServer();
     delete ui;
 }
 
@@ -55,14 +62,16 @@ void ClientWindow::onConnectClicked() {
     }
 
     m_username = nickname;
-    setLoginStatus(QStringLiteral("参数校验通过，准备连接 %1:%2").arg(host).arg(ui->spinServerPort->value()), false);
-    updateConnectionUi(true);
-    appendChatLine(QStringLiteral("[调试] 已进入聊天页面原型，当前用户: %1").arg(m_username));
+    setConnectingBusy(true);
+    setLoginStatus(QStringLiteral("正在连接 %1:%2...").arg(host).arg(ui->spinServerPort->value()), false);
+    m_client->connectToServer(host, static_cast<quint16>(ui->spinServerPort->value()));
 }
 
 void ClientWindow::onDisconnectClicked() {
+    m_client->disconnectFromServer();
     updateConnectionUi(false);
-    setLoginStatus(QStringLiteral("已断开与聊天室的连接"), false);
+    setConnectingBusy(false);
+    setLoginStatus(QStringLiteral("已主动断开连接"), false);
 }
 
 void ClientWindow::onSendClicked() {
@@ -71,8 +80,11 @@ void ClientWindow::onSendClicked() {
         statusBar()->showMessage(QStringLiteral("消息内容不能为空"), 2500);
         return;
     }
-    const QString target = ui->comboTarget->currentText();
-    appendChatLine(QStringLiteral("[%1 -> %2] %3").arg(m_username, target, text));
+    const QByteArray raw = QStringLiteral("%1: %2").arg(m_username, text).toUtf8();
+    if (!m_client->sendFrame(raw)) {
+        statusBar()->showMessage(QStringLiteral("发送失败，尚未连接到服务器"), 3000);
+        return;
+    }
     ui->editMessage->clear();
 }
 
@@ -91,6 +103,34 @@ void ClientWindow::onUserListItemClicked(QListWidgetItem* item) {
     }
 }
 
+void ClientWindow::onSocketConnected() {
+    setConnectingBusy(false);
+    updateConnectionUi(true);
+    ui->editChatHistory->clear();
+    appendChatLine(QStringLiteral("[系统] 已成功连接服务器，开始基础文本通讯"));
+    m_client->sendFrame(QStringLiteral("%1 加入基础通讯测试").arg(m_username).toUtf8());
+}
+
+void ClientWindow::onSocketDisconnected(bool expected) {
+    setConnectingBusy(false);
+    updateConnectionUi(false);
+    if (!expected) {
+        setLoginStatus(QStringLiteral("与服务器的连接已断开"), true);
+    }
+}
+
+void ClientWindow::onFrameReceived(const QByteArray& frame) {
+    appendChatLine(QString::fromUtf8(frame));
+}
+
+void ClientWindow::onConnectionError(const QString& errorMessage) {
+    setConnectingBusy(false);
+    if (ui->stackedPages->currentWidget() == ui->pageChat) {
+        updateConnectionUi(false);
+    }
+    setLoginStatus(QStringLiteral("连接异常: %1").arg(errorMessage), true);
+}
+
 void ClientWindow::appendChatLine(const QString& line) {
     const QString timestamp = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
     ui->editChatHistory->appendPlainText(QStringLiteral("[%1] %2").arg(timestamp, line));
@@ -100,6 +140,13 @@ void ClientWindow::setLoginStatus(const QString& text, bool isError) {
     ui->labelLoginStatus->setText(text);
     ui->labelLoginStatus->setStyleSheet(isError ? QStringLiteral("color: #dc2626;") : QStringLiteral("color: #2563eb;"));
     statusBar()->showMessage(text);
+}
+
+void ClientWindow::setConnectingBusy(bool busy) {
+    ui->btnConnect->setEnabled(!busy);
+    ui->editServerHost->setEnabled(!busy);
+    ui->spinServerPort->setEnabled(!busy);
+    ui->editUsername->setEnabled(!busy);
 }
 
 void ClientWindow::updateConnectionUi(bool connected) {

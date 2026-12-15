@@ -1,6 +1,8 @@
 qt_add_executable(ChatClient
     WIN32 MACOSX_BUNDLE
     main.cpp
+    chatclient.cpp
+    chatclient.h
     clientwindow.cpp
     clientwindow.h
     clientwindow.ui

@@ -3,6 +3,7 @@
 
 #include <QMainWindow>
 
+class ChatClient;
 class QLabel;
 class QListWidgetItem;
 
@@ -24,13 +25,19 @@ private slots:
     void onDisconnectClicked();
     void onSendClicked();
     void onUserListItemClicked(QListWidgetItem* item);
+    void onSocketConnected();
+    void onSocketDisconnected(bool expected);
+    void onFrameReceived(const QByteArray& frame);
+    void onConnectionError(const QString& errorMessage);
 
 private:
     void appendChatLine(const QString& line);
     void setLoginStatus(const QString& text, bool isError);
+    void setConnectingBusy(bool busy);
     void updateConnectionUi(bool connected);
 
     Ui::ClientWindow* ui;
+    ChatClient* m_client = nullptr;
     QLabel* m_authorLabel = nullptr;
     QString m_username;
 };
