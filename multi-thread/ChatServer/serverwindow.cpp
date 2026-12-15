@@ -1,17 +1,21 @@
 #include "serverwindow.h"
 
 #include <QDateTime>
+#include <QHostAddress>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QStatusBar>
 
 #include "chatprotocol.h"
+#include "chatserver.h"
 #include "ui_serverwindow.h"
 
-ServerWindow::ServerWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::ServerWindow) {
+ServerWindow::ServerWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::ServerWindow), m_server(new ChatServer(this)) {
     ui->setupUi(this);
     ui->spinPort->setValue(ChatProtocol::DEFAULT_PORT);
     ui->splitterBody->setStretchFactor(0, 1);
@@ -30,23 +34,36 @@ ServerWindow::ServerWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::Se
     connect(ui->btnSendNotice, &QPushButton::clicked, this, &ServerWindow::onSendNoticeClicked);
     connect(ui->editBroadcast, &QLineEdit::returnPressed, this, &ServerWindow::onSendNoticeClicked);
 
+    connect(m_server, &ChatServer::logMessage, this, &ServerWindow::onServerLogMessage);
+    connect(m_server, &ChatServer::sessionsChanged, this, &ServerWindow::onSessionsChanged);
+    connect(m_server, &ChatServer::threadStatsChanged, this, &ServerWindow::onThreadStatsChanged);
+
     updateServerRunningUi(false);
-    appendLog(QStringLiteral("INFO"), QStringLiteral("服务端界面初始化完成，默认端口 %1").arg(ChatProtocol::DEFAULT_PORT));
+    appendLog(QStringLiteral("INFO"), QStringLiteral("服务端初始化完成，默认端口 %1").arg(ChatProtocol::DEFAULT_PORT));
 }
 
 ServerWindow::~ServerWindow() {
+    m_server->stopServer();
     delete ui;
 }
 
 void ServerWindow::onToggleServerClicked() {
-    m_running = !m_running;
-    updateServerRunningUi(m_running);
-    if (m_running) {
-        appendLog(QStringLiteral("DEBUG"), QStringLiteral("触发启动服务器槽函数 %1:%2").arg(ui->comboHost->currentText()).arg(ui->spinPort->value()));
+    if (m_server->isRunning()) {
+        m_server->stopServer();
+        updateServerRunningUi(false);
+        return;
     }
-    else {
-        appendLog(QStringLiteral("DEBUG"), QStringLiteral("触发停止服务器槽函数"));
+
+    const QString hostStr = ui->comboHost->currentText();
+    const QHostAddress address = (hostStr == QStringLiteral("0.0.0.0")) ? QHostAddress::AnyIPv4 : QHostAddress(hostStr);
+    const quint16 port = static_cast<quint16>(ui->spinPort->value());
+    QString errorMessage;
+    if (!m_server->startServer(address, port, &errorMessage)) {
+        updateServerRunningUi(false);
+        QMessageBox::warning(this, QStringLiteral("启动失败"), QStringLiteral("无法监听 %1:%2\n%3").arg(hostStr).arg(port).arg(errorMessage));
+        return;
     }
+    updateServerRunningUi(true);
 }
 
 void ServerWindow::onClearLogClicked() {
@@ -60,8 +77,33 @@ void ServerWindow::onSendNoticeClicked() {
         appendLog(QStringLiteral("WARN"), QStringLiteral("系统通知内容为空，未发送"));
         return;
     }
-    appendLog(QStringLiteral("NOTICE"), QStringLiteral("待广播系统通知: %1").arg(text));
+    m_server->broadcastNotice(text);
     ui->editBroadcast->clear();
+}
+
+void ServerWindow::onServerLogMessage(const QString& level, const QString& message) {
+    appendLog(level, message);
+}
+
+void ServerWindow::onSessionsChanged() {
+    ui->listOnlineUsers->clear();
+    const QList<ClientSessionInfo> sessions = m_server->sessionsSnapshot();
+    for (const ClientSessionInfo& s : sessions) {
+        const QString namePart = s.username.isEmpty() ? QStringLiteral("未命名#%1").arg(s.clientId) : s.username;
+        const QString rowText = QStringLiteral("%1  (%2:%3)  [线程 %4]  收:%5 发:%6")
+                                    .arg(namePart)
+                                    .arg(s.peerAddress)
+                                    .arg(s.peerPort)
+                                    .arg(s.threadTag)
+                                    .arg(s.rxCount)
+                                    .arg(s.txCount);
+        ui->listOnlineUsers->addItem(rowText);
+    }
+    ui->groupOnlineUsers->setTitle(QStringLiteral("在线客户端 (%1)").arg(sessions.size()));
+}
+
+void ServerWindow::onThreadStatsChanged(int activeWorkers, int poolTasks) {
+    ui->labelThreadStats->setText(QStringLiteral("工作线程: %1 | 线程池任务: %2").arg(activeWorkers).arg(poolTasks));
 }
 
 void ServerWindow::appendLog(const QString& level, const QString& message) {

@@ -1,0 +1,69 @@
+#ifndef CHATSERVER_H
+#define CHATSERVER_H
+
+#include <QHash>
+#include <QHostAddress>
+#include <QList>
+#include <QSemaphore>
+#include <QTcpServer>
+
+class ClientWorker;
+class QThread;
+
+struct ClientSessionInfo {
+    quint64 clientId = 0;
+    QString username;
+    QString peerAddress;
+    quint16 peerPort = 0;
+    QString threadTag;
+    bool authenticated = false;
+    int rxCount = 0;
+    int txCount = 0;
+};
+
+class ChatServer : public QTcpServer {
+    Q_OBJECT
+
+public:
+    explicit ChatServer(QObject* parent = nullptr);
+    ~ChatServer() override;
+
+    bool startServer(const QHostAddress& address, quint16 port, QString* errorMessage = nullptr);
+    void stopServer();
+    bool isRunning() const;
+    QList<ClientSessionInfo> sessionsSnapshot() const;
+
+    void broadcastNotice(const QString& text);
+
+signals:
+    void logMessage(const QString& level, const QString& message);
+    void sessionsChanged();
+    void threadStatsChanged(int activeWorkers, int poolTasks);
+
+protected:
+    void incomingConnection(qintptr socketDescriptor) override;
+
+private slots:
+    void onWorkerConnected(quint64 clientId, const QString& peerAddress, quint16 peerPort, const QString& threadTag);
+    void onWorkerFrameReceived(quint64 clientId, const QByteArray& frame);
+    void onWorkerDisconnected(quint64 clientId);
+    void onWorkerError(quint64 clientId, const QString& errorMessage);
+
+private:
+    struct ManagedSession {
+        ClientSessionInfo info;
+        QThread* thread = nullptr;
+        ClientWorker* worker = nullptr;
+    };
+
+    void sendFrameToSession(quint64 clientId, const QByteArray& frame);
+    void broadcastRawFrame(const QByteArray& frame);
+    void emitStats();
+
+    QHash<quint64, ManagedSession> m_sessions;
+    QSemaphore m_connSemaphore;
+    quint64 m_nextClientId = 1;
+    int m_poolTaskCount = 0;
+};
+
+#endif

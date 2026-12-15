@@ -1,6 +1,10 @@
 qt_add_executable(ChatServer
     WIN32 MACOSX_BUNDLE
     main.cpp
+    chatserver.cpp
+    chatserver.h
+    clientworker.cpp
+    clientworker.h
     serverwindow.cpp
     serverwindow.h
     serverwindow.ui

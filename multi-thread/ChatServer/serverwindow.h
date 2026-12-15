@@ -3,6 +3,7 @@
 
 #include <QMainWindow>
 
+class ChatServer;
 class QLabel;
 
 QT_BEGIN_NAMESPACE
@@ -22,14 +23,17 @@ private slots:
     void onToggleServerClicked();
     void onClearLogClicked();
     void onSendNoticeClicked();
+    void onServerLogMessage(const QString& level, const QString& message);
+    void onSessionsChanged();
+    void onThreadStatsChanged(int activeWorkers, int poolTasks);
 
 private:
     void appendLog(const QString& level, const QString& message);
     void updateServerRunningUi(bool running);
 
     Ui::ServerWindow* ui;
+    ChatServer* m_server = nullptr;
     QLabel* m_authorLabel = nullptr;
-    bool m_running = false;
 };
 
 #endif
