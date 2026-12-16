@@ -56,10 +56,12 @@ private:
         ClientSessionInfo info;
         QThread* thread = nullptr;
         ClientWorker* worker = nullptr;
+        bool gracefulLogout = false;
     };
 
     void handleJsonObject(quint64 clientId, const QJsonObject& obj);
     void handleLoginRequest(quint64 clientId, const QJsonObject& obj);
+    void handleLogoutRequest(quint64 clientId);
     void handleChatBroadcast(quint64 clientId, const QJsonObject& obj);
     QStringList authenticatedUsernames() const;
     quint64 findSessionByUsername(const QString& username) const;

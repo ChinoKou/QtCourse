@@ -84,6 +84,13 @@ inline QJsonObject makeLoginRequest(const QString& username) {
     return obj;
 }
 
+inline QJsonObject makeLogoutRequest(const QString& username) {
+    QJsonObject obj;
+    obj.insert(QStringLiteral("type"), QStringLiteral("logout"));
+    obj.insert(QStringLiteral("username"), username);
+    return obj;
+}
+
 inline QJsonObject makeLoginResult(bool ok, const QString& username, const QStringList& users, const QString& error = QString()) {
     QJsonObject obj;
     obj.insert(QStringLiteral("type"), QStringLiteral("login_result"));

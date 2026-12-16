@@ -32,6 +32,7 @@ bool ChatServer::startServer(const QHostAddress& address, quint16 port, QString*
 void ChatServer::stopServer() {
     if (isListening()) {
         close();
+        broadcastJson(ChatProtocol::makeSystemMessage(QStringLiteral("服务器即将停止运行")));
         emit logMessage(QStringLiteral("INFO"), QStringLiteral("服务端已停止监听"));
     }
 
@@ -100,9 +101,12 @@ void ChatServer::incomingConnection(qintptr socketDescriptor) {
     connect(worker, &ClientWorker::frameReceived, this, &ChatServer::onWorkerFrameReceived);
     connect(worker, &ClientWorker::disconnected, this, &ChatServer::onWorkerDisconnected);
     connect(worker, &ClientWorker::errorOccurred, this, &ChatServer::onWorkerError);
-    connect(thread, &QThread::finished, this, [this]() {
-        m_connSemaphore.release();
-    });
+    connect(
+        thread,
+        &QThread::finished,
+        this,
+        [this]() { m_connSemaphore.release(); },
+        Qt::DirectConnection);
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
 
     thread->start();
@@ -151,6 +155,7 @@ void ChatServer::onWorkerDisconnected(quint64 clientId) {
         return;
     }
     const ClientSessionInfo info = it->info;
+    const bool graceful = it->gracefulLogout;
     QThread* thread = it->thread;
     ClientWorker* worker = it->worker;
     m_sessions.erase(it);
@@ -165,10 +170,13 @@ void ChatServer::onWorkerDisconnected(quint64 clientId) {
     if (info.authenticated && !info.username.isEmpty()) {
         const QStringList users = authenticatedUsernames();
         broadcastJson(ChatProtocol::makeUserLeft(info.username, users));
-        emit logMessage(QStringLiteral("NET"), QStringLiteral("用户 %1 (#%2) 已离开聊天室，当前在线 %3 人")
-                                                  .arg(info.username)
-                                                  .arg(info.clientId)
-                                                  .arg(users.size()));
+        const QString reason = graceful ? QStringLiteral("主动退出") : QStringLiteral("异常断开连接");
+        emit logMessage(graceful ? QStringLiteral("LEAVE") : QStringLiteral("WARN"),
+                        QStringLiteral("用户 %1 (#%2) %3，当前在线 %4 人")
+                            .arg(info.username)
+                            .arg(info.clientId)
+                            .arg(reason)
+                            .arg(users.size()));
     }
     else {
         emit logMessage(QStringLiteral("NET"), QStringLiteral("未登录连接 #%1 (%2:%3) 已断开，释放线程 %4")
@@ -191,12 +199,26 @@ void ChatServer::handleJsonObject(quint64 clientId, const QJsonObject& obj) {
     if (type == QStringLiteral("login")) {
         handleLoginRequest(clientId, obj);
     }
+    else if (type == QStringLiteral("logout")) {
+        handleLogoutRequest(clientId);
+    }
     else if (type == QStringLiteral("chat")) {
         handleChatBroadcast(clientId, obj);
     }
     else {
         emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 发送未知消息类型: %2").arg(clientId).arg(type));
         sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("不支持的消息类型: %1").arg(type)));
+    }
+}
+
+void ChatServer::handleLogoutRequest(quint64 clientId) {
+    auto it = m_sessions.find(clientId);
+    if (it == m_sessions.end()) {
+        return;
+    }
+    it->gracefulLogout = true;
+    if (it->worker) {
+        QMetaObject::invokeMethod(it->worker, "closeConnection", Qt::QueuedConnection);
     }
 }
 

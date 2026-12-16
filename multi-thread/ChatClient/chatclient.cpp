@@ -32,15 +32,23 @@ void ChatClient::connectToServer(const QString& host, quint16 port, const QStrin
 
 void ChatClient::disconnectFromServer() {
     m_connectTimer->stop();
+    const bool wasAuthenticated = m_authenticated && isConnected();
+    const QString currentUser = m_username;
     m_userRequestedDisconnect = true;
     m_authenticated = false;
     m_buffer.clear();
     if (m_socket->state() == QAbstractSocket::UnconnectedState) {
         return;
     }
+    if (wasAuthenticated && !currentUser.isEmpty()) {
+        sendFrame(ChatProtocol::encodeJson(ChatProtocol::makeLogoutRequest(currentUser)));
+    }
     m_socket->disconnectFromHost();
     if (m_socket->state() != QAbstractSocket::UnconnectedState) {
-        m_socket->abort();
+        m_socket->waitForDisconnected(300);
+        if (m_socket->state() != QAbstractSocket::UnconnectedState) {
+            m_socket->abort();
+        }
     }
 }
 
