@@ -57,14 +57,12 @@ bool ChatServer::isRunning() const {
 }
 
 QList<ClientSessionInfo> ChatServer::sessionsSnapshot() const {
-    return [this]() {
-        QList<ClientSessionInfo> result;
-        result.reserve(m_sessions.size());
-        for (const ManagedSession& session : m_sessions) {
-            result.append(session.info);
-        }
-        return result;
-    }();
+    QList<ClientSessionInfo> result;
+    result.reserve(m_sessions.size());
+    for (const ManagedSession& session : m_sessions) {
+        result.append(session.info);
+    }
+    return result;
 }
 
 void ChatServer::broadcastNotice(const QString& text) {
@@ -72,8 +70,7 @@ void ChatServer::broadcastNotice(const QString& text) {
     if (trimmed.isEmpty()) {
         return;
     }
-    const QByteArray raw = QStringLiteral("[系统通知] %1").arg(trimmed).toUtf8();
-    broadcastRawFrame(raw);
+    broadcastJson(ChatProtocol::makeSystemMessage(trimmed));
     emit logMessage(QStringLiteral("NOTICE"), QStringLiteral("广播系统通知: %1").arg(trimmed));
 }
 
@@ -134,12 +131,17 @@ void ChatServer::onWorkerFrameReceived(quint64 clientId, const QByteArray& frame
         return;
     }
     it->info.rxCount += 1;
-    const QString text = QString::fromUtf8(frame);
-    emit logMessage(QStringLiteral("NET"), QStringLiteral("收到客户端 #%1 [%2] 数据: %3")
-                                              .arg(clientId)
-                                              .arg(it->info.threadTag, text));
-    const QByteArray reply = QStringLiteral("[客户端#%1] %2").arg(clientId).arg(text).toUtf8();
-    broadcastRawFrame(reply);
+
+    QJsonObject obj;
+    QString parseError;
+    if (!ChatProtocol::decodeJson(frame, &obj, &parseError)) {
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 JSON 解析失败: %2").arg(clientId).arg(parseError));
+        sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("无效的 JSON 数据格式: %1").arg(parseError)));
+        emit sessionsChanged();
+        return;
+    }
+
+    handleJsonObject(clientId, obj);
     emit sessionsChanged();
 }
 
@@ -160,17 +162,141 @@ void ChatServer::onWorkerDisconnected(quint64 clientId) {
         thread->quit();
     }
 
-    emit logMessage(QStringLiteral("NET"), QStringLiteral("客户端 #%1 (%2:%3) 已断开，释放线程 %4")
-                                              .arg(info.clientId)
-                                              .arg(info.peerAddress)
-                                              .arg(info.peerPort)
-                                              .arg(info.threadTag));
+    if (info.authenticated && !info.username.isEmpty()) {
+        const QStringList users = authenticatedUsernames();
+        broadcastJson(ChatProtocol::makeUserLeft(info.username, users));
+        emit logMessage(QStringLiteral("NET"), QStringLiteral("用户 %1 (#%2) 已离开聊天室，当前在线 %3 人")
+                                                  .arg(info.username)
+                                                  .arg(info.clientId)
+                                                  .arg(users.size()));
+    }
+    else {
+        emit logMessage(QStringLiteral("NET"), QStringLiteral("未登录连接 #%1 (%2:%3) 已断开，释放线程 %4")
+                                                  .arg(info.clientId)
+                                                  .arg(info.peerAddress)
+                                                  .arg(info.peerPort)
+                                                  .arg(info.threadTag));
+    }
+
     emit sessionsChanged();
     emitStats();
 }
 
 void ChatServer::onWorkerError(quint64 clientId, const QString& errorMessage) {
     emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 套接字异常: %2").arg(clientId).arg(errorMessage));
+}
+
+void ChatServer::handleJsonObject(quint64 clientId, const QJsonObject& obj) {
+    const QString type = obj.value(QStringLiteral("type")).toString();
+    if (type == QStringLiteral("login")) {
+        handleLoginRequest(clientId, obj);
+    }
+    else if (type == QStringLiteral("chat")) {
+        handleChatBroadcast(clientId, obj);
+    }
+    else {
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 发送未知消息类型: %2").arg(clientId).arg(type));
+        sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("不支持的消息类型: %1").arg(type)));
+    }
+}
+
+void ChatServer::handleLoginRequest(quint64 clientId, const QJsonObject& obj) {
+    auto it = m_sessions.find(clientId);
+    if (it == m_sessions.end()) {
+        return;
+    }
+
+    const QString username = obj.value(QStringLiteral("username")).toString().trimmed();
+    if (username.isEmpty() || username.size() > ChatProtocol::MAX_USERNAME_LEN) {
+        sendJsonToSession(clientId, ChatProtocol::makeLoginResult(false, QString(), QStringList(), QStringLiteral("用户名长度必须为 1-%1 个字符").arg(ChatProtocol::MAX_USERNAME_LEN)));
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 登录失败: 用户名不合法").arg(clientId));
+        return;
+    }
+
+    if (it->info.authenticated) {
+        sendJsonToSession(clientId, ChatProtocol::makeLoginResult(true, it->info.username, authenticatedUsernames()));
+        return;
+    }
+
+    const quint64 existingId = findSessionByUsername(username);
+    if (existingId != 0) {
+        sendJsonToSession(clientId, ChatProtocol::makeLoginResult(false, username, QStringList(), QStringLiteral("用户名 \"%1\" 已在线，请更换昵称").arg(username)));
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 登录被拒: 昵称 %2 重复").arg(clientId).arg(username));
+        return;
+    }
+
+    it->info.authenticated = true;
+    it->info.username = username;
+
+    const QStringList users = authenticatedUsernames();
+    sendJsonToSession(clientId, ChatProtocol::makeLoginResult(true, username, users));
+    broadcastJson(ChatProtocol::makeUserJoined(username, users), clientId);
+    emit logMessage(QStringLiteral("JOIN"), QStringLiteral("用户 %1 (#%2) 登录成功 [线程 %3]，在线 %4 人")
+                                               .arg(username)
+                                               .arg(clientId)
+                                               .arg(it->info.threadTag)
+                                               .arg(users.size()));
+}
+
+void ChatServer::handleChatBroadcast(quint64 clientId, const QJsonObject& obj) {
+    auto it = m_sessions.find(clientId);
+    if (it == m_sessions.end()) {
+        return;
+    }
+    if (!it->info.authenticated) {
+        sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("未登录连接不允许发送聊天消息")));
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("未登录客户端 #%1 尝试发送消息被拦截").arg(clientId));
+        return;
+    }
+
+    const QString text = obj.value(QStringLiteral("text")).toString().trimmed();
+    if (text.isEmpty()) {
+        sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("消息内容不能为空")));
+        return;
+    }
+
+    const QString sender = it->info.username;
+    const QJsonObject outbound = ChatProtocol::makeChatBroadcast(sender, text);
+    broadcastJson(outbound);
+    emit logMessage(QStringLiteral("CHAT"), QStringLiteral("[广播] %1 -> 全体: %2").arg(sender, text));
+}
+
+QStringList ChatServer::authenticatedUsernames() const {
+    QStringList names;
+    for (const ManagedSession& session : m_sessions) {
+        if (session.info.authenticated && !session.info.username.isEmpty()) {
+            names.append(session.info.username);
+        }
+    }
+    names.sort(Qt::CaseInsensitive);
+    return names;
+}
+
+quint64 ChatServer::findSessionByUsername(const QString& username) const {
+    for (const ManagedSession& session : m_sessions) {
+        if (session.info.authenticated && session.info.username.compare(username, Qt::CaseInsensitive) == 0) {
+            return session.info.clientId;
+        }
+    }
+    return 0;
+}
+
+void ChatServer::sendJsonToSession(quint64 clientId, const QJsonObject& obj) {
+    sendFrameToSession(clientId, ChatProtocol::encodeJson(obj));
+}
+
+void ChatServer::broadcastJson(const QJsonObject& obj, quint64 excludeClientId) {
+    const QByteArray encoded = ChatProtocol::encodeJson(obj);
+    const QList<quint64> ids = m_sessions.keys();
+    for (quint64 id : ids) {
+        if (id == excludeClientId) {
+            continue;
+        }
+        const auto it = m_sessions.constFind(id);
+        if (it != m_sessions.constEnd() && it->info.authenticated) {
+            sendFrameToSession(id, encoded);
+        }
+    }
 }
 
 void ChatServer::sendFrameToSession(quint64 clientId, const QByteArray& frame) {
@@ -180,13 +306,6 @@ void ChatServer::sendFrameToSession(quint64 clientId, const QByteArray& frame) {
     }
     it->info.txCount += 1;
     QMetaObject::invokeMethod(it->worker, "sendFrame", Qt::QueuedConnection, Q_ARG(QByteArray, frame));
-}
-
-void ChatServer::broadcastRawFrame(const QByteArray& frame) {
-    const QList<quint64> ids = m_sessions.keys();
-    for (quint64 id : ids) {
-        sendFrameToSession(id, frame);
-    }
 }
 
 void ChatServer::emitStats() {

@@ -3,8 +3,10 @@
 
 #include <QHash>
 #include <QHostAddress>
+#include <QJsonObject>
 #include <QList>
 #include <QSemaphore>
+#include <QStringList>
 #include <QTcpServer>
 
 class ClientWorker;
@@ -56,8 +58,14 @@ private:
         ClientWorker* worker = nullptr;
     };
 
+    void handleJsonObject(quint64 clientId, const QJsonObject& obj);
+    void handleLoginRequest(quint64 clientId, const QJsonObject& obj);
+    void handleChatBroadcast(quint64 clientId, const QJsonObject& obj);
+    QStringList authenticatedUsernames() const;
+    quint64 findSessionByUsername(const QString& username) const;
+    void sendJsonToSession(quint64 clientId, const QJsonObject& obj);
+    void broadcastJson(const QJsonObject& obj, quint64 excludeClientId = 0);
     void sendFrameToSession(quint64 clientId, const QByteArray& frame);
-    void broadcastRawFrame(const QByteArray& frame);
     void emitStats();
 
     QHash<quint64, ManagedSession> m_sessions;
