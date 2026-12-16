@@ -2,6 +2,7 @@
 #define CLIENTWINDOW_H
 
 #include <QMainWindow>
+#include <QStringList>
 
 class ChatClient;
 class QLabel;
@@ -25,12 +26,18 @@ private slots:
     void onDisconnectClicked();
     void onSendClicked();
     void onUserListItemClicked(QListWidgetItem* item);
-    void onSocketConnected();
+    void onLoginSucceeded(const QString& username, const QStringList& users);
+    void onLoginFailed(const QString& errorMessage);
     void onSocketDisconnected(bool expected);
-    void onFrameReceived(const QByteArray& frame);
+    void onChatReceived(const QString& sender, const QString& text, const QString& timestamp);
+    void onUserJoined(const QString& username, const QStringList& users, const QString& timestamp);
+    void onUserLeft(const QString& username, const QStringList& users, const QString& timestamp);
+    void onSystemReceived(const QString& text, const QString& timestamp);
+    void onServerErrorReceived(const QString& message);
     void onConnectionError(const QString& errorMessage);
 
 private:
+    void refreshOnlineUsers(const QStringList& users);
     void appendChatLine(const QString& line);
     void setLoginStatus(const QString& text, bool isError);
     void setConnectingBusy(bool busy);

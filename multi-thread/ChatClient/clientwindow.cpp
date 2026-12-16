@@ -36,9 +36,14 @@ ClientWindow::ClientWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::Cl
     connect(ui->editMessage, &QLineEdit::returnPressed, this, &ClientWindow::onSendClicked);
     connect(ui->listUsers, &QListWidget::itemClicked, this, &ClientWindow::onUserListItemClicked);
 
-    connect(m_client, &ChatClient::connected, this, &ClientWindow::onSocketConnected);
+    connect(m_client, &ChatClient::loginSucceeded, this, &ClientWindow::onLoginSucceeded);
+    connect(m_client, &ChatClient::loginFailed, this, &ClientWindow::onLoginFailed);
     connect(m_client, &ChatClient::disconnected, this, &ClientWindow::onSocketDisconnected);
-    connect(m_client, &ChatClient::frameReceived, this, &ClientWindow::onFrameReceived);
+    connect(m_client, &ChatClient::chatReceived, this, &ClientWindow::onChatReceived);
+    connect(m_client, &ChatClient::userJoined, this, &ClientWindow::onUserJoined);
+    connect(m_client, &ChatClient::userLeft, this, &ClientWindow::onUserLeft);
+    connect(m_client, &ChatClient::systemReceived, this, &ClientWindow::onSystemReceived);
+    connect(m_client, &ChatClient::serverErrorReceived, this, &ClientWindow::onServerErrorReceived);
     connect(m_client, &ChatClient::connectionError, this, &ClientWindow::onConnectionError);
 
     updateConnectionUi(false);
@@ -63,15 +68,15 @@ void ClientWindow::onConnectClicked() {
 
     m_username = nickname;
     setConnectingBusy(true);
-    setLoginStatus(QStringLiteral("正在连接 %1:%2...").arg(host).arg(ui->spinServerPort->value()), false);
-    m_client->connectToServer(host, static_cast<quint16>(ui->spinServerPort->value()));
+    setLoginStatus(QStringLiteral("正在连接 %1:%2 并校验昵称...").arg(host).arg(ui->spinServerPort->value()), false);
+    m_client->connectToServer(host, static_cast<quint16>(ui->spinServerPort->value()), nickname);
 }
 
 void ClientWindow::onDisconnectClicked() {
     m_client->disconnectFromServer();
     updateConnectionUi(false);
     setConnectingBusy(false);
-    setLoginStatus(QStringLiteral("已主动断开连接"), false);
+    setLoginStatus(QStringLiteral("已主动退出聊天室"), false);
 }
 
 void ClientWindow::onSendClicked() {
@@ -80,8 +85,7 @@ void ClientWindow::onSendClicked() {
         statusBar()->showMessage(QStringLiteral("消息内容不能为空"), 2500);
         return;
     }
-    const QByteArray raw = QStringLiteral("%1: %2").arg(m_username, text).toUtf8();
-    if (!m_client->sendFrame(raw)) {
+    if (!m_client->sendBroadcastChat(text)) {
         statusBar()->showMessage(QStringLiteral("发送失败，尚未连接到服务器"), 3000);
         return;
     }
@@ -92,8 +96,8 @@ void ClientWindow::onUserListItemClicked(QListWidgetItem* item) {
     if (!item) {
         return;
     }
-    const QString user = item->text();
-    if (user == m_username) {
+    const QString user = item->data(Qt::UserRole).toString();
+    if (user.isEmpty() || user == m_username) {
         ui->comboTarget->setCurrentIndex(0);
         return;
     }
@@ -103,24 +107,51 @@ void ClientWindow::onUserListItemClicked(QListWidgetItem* item) {
     }
 }
 
-void ClientWindow::onSocketConnected() {
+void ClientWindow::onLoginSucceeded(const QString& username, const QStringList& users) {
+    m_username = username;
     setConnectingBusy(false);
-    updateConnectionUi(true);
     ui->editChatHistory->clear();
-    appendChatLine(QStringLiteral("[系统] 已成功连接服务器，开始基础文本通讯"));
-    m_client->sendFrame(QStringLiteral("%1 加入基础通讯测试").arg(m_username).toUtf8());
+    updateConnectionUi(true);
+    refreshOnlineUsers(users);
+    appendChatLine(QStringLiteral("[%1] [系统] 欢迎 %2 加入聊天室，当前在线 %3 人").arg(ChatProtocol::currentTimeText(), username).arg(users.size()));
+}
+
+void ClientWindow::onLoginFailed(const QString& errorMessage) {
+    setConnectingBusy(false);
+    updateConnectionUi(false);
+    setLoginStatus(errorMessage, true);
 }
 
 void ClientWindow::onSocketDisconnected(bool expected) {
     setConnectingBusy(false);
     updateConnectionUi(false);
     if (!expected) {
-        setLoginStatus(QStringLiteral("与服务器的连接已断开"), true);
+        setLoginStatus(QStringLiteral("服务器已断开连接"), true);
     }
 }
 
-void ClientWindow::onFrameReceived(const QByteArray& frame) {
-    appendChatLine(QString::fromUtf8(frame));
+void ClientWindow::onChatReceived(const QString& sender, const QString& text, const QString& timestamp) {
+    const QString displaySender = (sender == m_username) ? QStringLiteral("%1 (我)").arg(sender) : sender;
+    appendChatLine(QStringLiteral("[%1] %2: %3").arg(timestamp, displaySender, text));
+}
+
+void ClientWindow::onUserJoined(const QString& username, const QStringList& users, const QString& timestamp) {
+    refreshOnlineUsers(users);
+    appendChatLine(QStringLiteral("[%1] [系统] %2 加入了聊天室 (在线 %3 人)").arg(timestamp, username).arg(users.size()));
+}
+
+void ClientWindow::onUserLeft(const QString& username, const QStringList& users, const QString& timestamp) {
+    refreshOnlineUsers(users);
+    appendChatLine(QStringLiteral("[%1] [系统] %2 离开了聊天室 (在线 %3 人)").arg(timestamp, username).arg(users.size()));
+}
+
+void ClientWindow::onSystemReceived(const QString& text, const QString& timestamp) {
+    appendChatLine(QStringLiteral("[%1] [服务器通知] %2").arg(timestamp, text));
+}
+
+void ClientWindow::onServerErrorReceived(const QString& message) {
+    appendChatLine(QStringLiteral("[%1] [提示] %2").arg(ChatProtocol::currentTimeText(), message));
+    statusBar()->showMessage(message, 4000);
 }
 
 void ClientWindow::onConnectionError(const QString& errorMessage) {
@@ -131,9 +162,28 @@ void ClientWindow::onConnectionError(const QString& errorMessage) {
     setLoginStatus(QStringLiteral("连接异常: %1").arg(errorMessage), true);
 }
 
+void ClientWindow::refreshOnlineUsers(const QStringList& users) {
+    const QString prevTarget = ui->comboTarget->currentText();
+    ui->listUsers->clear();
+    ui->comboTarget->clear();
+    ui->comboTarget->addItem(QStringLiteral("所有人 (广播)"));
+
+    for (const QString& user : users) {
+        const QString displayName = (user == m_username) ? QStringLiteral("%1 (我)").arg(user) : user;
+        auto* item = new QListWidgetItem(displayName, ui->listUsers);
+        item->setData(Qt::UserRole, user);
+        if (user != m_username) {
+            ui->comboTarget->addItem(user);
+        }
+    }
+
+    const int restoreIdx = ui->comboTarget->findText(prevTarget);
+    ui->comboTarget->setCurrentIndex(restoreIdx >= 0 ? restoreIdx : 0);
+    ui->groupOnline->setTitle(QStringLiteral("在线成员 (%1)").arg(users.size()));
+}
+
 void ClientWindow::appendChatLine(const QString& line) {
-    const QString timestamp = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
-    ui->editChatHistory->appendPlainText(QStringLiteral("[%1] %2").arg(timestamp, line));
+    ui->editChatHistory->appendPlainText(line);
 }
 
 void ClientWindow::setLoginStatus(const QString& text, bool isError) {
@@ -158,6 +208,8 @@ void ClientWindow::updateConnectionUi(bool connected) {
         ui->editMessage->setFocus();
     }
     else {
+        ui->listUsers->clear();
+        ui->groupOnline->setTitle(QStringLiteral("在线成员 (0)"));
         ui->labelConnectionInfo->setText(QStringLiteral("未连接"));
         statusBar()->showMessage(QStringLiteral("未连接到服务器"));
     }
