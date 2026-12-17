@@ -5,6 +5,8 @@ qt_add_executable(ChatServer
     chatserver.h
     clientworker.cpp
     clientworker.h
+    messagetask.cpp
+    messagetask.h
     serverwindow.cpp
     serverwindow.h
     serverwindow.ui

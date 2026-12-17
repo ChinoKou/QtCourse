@@ -7,7 +7,13 @@
 #include "chatprotocol.h"
 #include "clientworker.h"
 
-ChatServer::ChatServer(QObject* parent) : QTcpServer(parent), m_connSemaphore(ChatProtocol::MAX_CLIENTS) {}
+ChatServer::ChatServer(QObject* parent)
+    : QTcpServer(parent),
+      m_connSemaphore(ChatProtocol::MAX_CLIENTS),
+      m_taskSemaphore(ChatProtocol::THREAD_POOL_LIMIT * 4) {
+    qRegisterMetaType<PreparedTaskResult>("PreparedTaskResult");
+    m_threadPool.setMaxThreadCount(ChatProtocol::THREAD_POOL_LIMIT);
+}
 
 ChatServer::~ChatServer() {
     stopServer();
@@ -24,7 +30,12 @@ bool ChatServer::startServer(const QHostAddress& address, quint16 port, QString*
         emit logMessage(QStringLiteral("ERR"), QStringLiteral("监听 %1:%2 失败: %3").arg(address.toString()).arg(port).arg(errorString()));
         return false;
     }
-    emit logMessage(QStringLiteral("INFO"), QStringLiteral("服务端开始监听 %1:%2，最大并发信号量=%3").arg(address.toString()).arg(port).arg(ChatProtocol::MAX_CLIENTS));
+    emit logMessage(QStringLiteral("INFO"),
+                    QStringLiteral("服务端开始监听 %1:%2，连接信号量=%3，线程池上限=%4")
+                        .arg(address.toString())
+                        .arg(port)
+                        .arg(ChatProtocol::MAX_CLIENTS)
+                        .arg(m_threadPool.maxThreadCount()));
     emitStats();
     return true;
 }
@@ -49,6 +60,12 @@ void ChatServer::stopServer() {
             session.thread->wait(2000);
         }
     }
+    m_threadPool.clear();
+    m_threadPool.waitForDone();
+    m_pendingResults.clear();
+    m_nextAssignSeq = 1;
+    m_nextCommitSeq = 1;
+
     emit sessionsChanged();
     emitStats();
 }
@@ -64,6 +81,14 @@ QList<ClientSessionInfo> ChatServer::sessionsSnapshot() const {
         result.append(session.info);
     }
     return result;
+}
+
+int ChatServer::poolMaxThreads() const {
+    return m_threadPool.maxThreadCount();
+}
+
+int ChatServer::poolActiveThreads() const {
+    return m_threadPool.activeThreadCount();
 }
 
 void ChatServer::broadcastNotice(const QString& text) {
@@ -136,16 +161,15 @@ void ChatServer::onWorkerFrameReceived(quint64 clientId, const QByteArray& frame
     }
     it->info.rxCount += 1;
 
-    QJsonObject obj;
-    QString parseError;
-    if (!ChatProtocol::decodeJson(frame, &obj, &parseError)) {
-        emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 JSON 解析失败: %2").arg(clientId).arg(parseError));
-        sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("无效的 JSON 数据格式: %1").arg(parseError)));
-        emit sessionsChanged();
+    if (!m_taskSemaphore.tryAcquire(1, 500)) {
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("线程池任务队列信号量已满，拒绝客户端 #%1 报文").arg(clientId));
+        sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("服务器任务队列繁忙，请稍后重试")));
         return;
     }
 
-    handleJsonObject(clientId, obj);
+    const quint64 seq = m_nextAssignSeq++;
+    auto* task = new MessageDispatchTask(seq, clientId, frame, this, &m_taskSemaphore);
+    m_threadPool.start(task);
     emit sessionsChanged();
 }
 
@@ -194,21 +218,92 @@ void ChatServer::onWorkerError(quint64 clientId, const QString& errorMessage) {
     emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 套接字异常: %2").arg(clientId).arg(errorMessage));
 }
 
-void ChatServer::handleJsonObject(quint64 clientId, const QJsonObject& obj) {
-    const QString type = obj.value(QStringLiteral("type")).toString();
-    if (type == QStringLiteral("login")) {
-        handleLoginRequest(clientId, obj);
+void ChatServer::onTaskPrepared(const PreparedTaskResult& result) {
+    m_pendingResults.insert(result.seq, result);
+    while (m_pendingResults.contains(m_nextCommitSeq)) {
+        const PreparedTaskResult item = m_pendingResults.take(m_nextCommitSeq);
+        m_nextCommitSeq += 1;
+        m_poolTaskCount += 1;
+        processPreparedResult(item);
     }
-    else if (type == QStringLiteral("logout")) {
-        handleLogoutRequest(clientId);
+    emit sessionsChanged();
+    emitStats();
+}
+
+void ChatServer::processPreparedResult(const PreparedTaskResult& item) {
+    if (!m_sessions.contains(item.clientId)) {
+        return;
     }
-    else if (type == QStringLiteral("chat")) {
-        handleChatBroadcast(clientId, obj);
+
+    if (!item.validJson) {
+        emit logMessage(QStringLiteral("WARN"),
+                        QStringLiteral("[池线程 %1] 客户端 #%2 JSON 解析失败: %3")
+                            .arg(item.poolThreadTag)
+                            .arg(item.clientId)
+                            .arg(item.parseError));
+        sendJsonToSession(item.clientId, ChatProtocol::makeErrorMessage(QStringLiteral("无效的 JSON 数据格式: %1").arg(item.parseError)));
+        return;
+    }
+
+    if (item.type == QStringLiteral("login")) {
+        handleLoginRequest(item);
+    }
+    else if (item.type == QStringLiteral("logout")) {
+        handleLogoutRequest(item.clientId);
+    }
+    else if (item.type == QStringLiteral("chat")) {
+        handleChatBroadcast(item);
+    }
+    else if (item.type == QStringLiteral("private_chat")) {
+        handlePrivateChat(item);
     }
     else {
-        emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 发送未知消息类型: %2").arg(clientId).arg(type));
-        sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("不支持的消息类型: %1").arg(type)));
+        emit logMessage(QStringLiteral("WARN"),
+                        QStringLiteral("[池线程 %1] 客户端 #%2 发送未知消息类型: %3")
+                            .arg(item.poolThreadTag)
+                            .arg(item.clientId)
+                            .arg(item.type));
+        sendJsonToSession(item.clientId, ChatProtocol::makeErrorMessage(QStringLiteral("不支持的消息类型: %1").arg(item.type)));
     }
+}
+
+void ChatServer::handleLoginRequest(const PreparedTaskResult& item) {
+    auto it = m_sessions.find(item.clientId);
+    if (it == m_sessions.end()) {
+        return;
+    }
+
+    const QString username = item.username;
+    if (username.isEmpty() || username.size() > ChatProtocol::MAX_USERNAME_LEN) {
+        sendJsonToSession(item.clientId, ChatProtocol::makeLoginResult(false, QString(), QStringList(), QStringLiteral("用户名长度必须为 1-%1 个字符").arg(ChatProtocol::MAX_USERNAME_LEN)));
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("[池线程 %1] 客户端 #%2 登录失败: 用户名不合法").arg(item.poolThreadTag).arg(item.clientId));
+        return;
+    }
+
+    if (it->info.authenticated) {
+        sendJsonToSession(item.clientId, ChatProtocol::makeLoginResult(true, it->info.username, authenticatedUsernames()));
+        return;
+    }
+
+    const quint64 existingId = findSessionByUsername(username);
+    if (existingId != 0) {
+        sendJsonToSession(item.clientId, ChatProtocol::makeLoginResult(false, username, QStringList(), QStringLiteral("用户名 \"%1\" 已在线，请更换昵称").arg(username)));
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("[池线程 %1] 客户端 #%2 登录被拒: 昵称 %3 重复").arg(item.poolThreadTag).arg(item.clientId).arg(username));
+        return;
+    }
+
+    it->info.authenticated = true;
+    it->info.username = username;
+
+    const QStringList users = authenticatedUsernames();
+    sendJsonToSession(item.clientId, ChatProtocol::makeLoginResult(true, username, users));
+    broadcastJson(ChatProtocol::makeUserJoined(username, users), item.clientId);
+    emit logMessage(QStringLiteral("JOIN"),
+                    QStringLiteral("[池线程 %1] 用户 %2 (#%3) 登录成功 [Socket线程 %4]，在线 %5 人")
+                        .arg(item.poolThreadTag, username)
+                        .arg(item.clientId)
+                        .arg(it->info.threadTag)
+                        .arg(users.size()));
 }
 
 void ChatServer::handleLogoutRequest(quint64 clientId) {
@@ -222,65 +317,59 @@ void ChatServer::handleLogoutRequest(quint64 clientId) {
     }
 }
 
-void ChatServer::handleLoginRequest(quint64 clientId, const QJsonObject& obj) {
-    auto it = m_sessions.find(clientId);
-    if (it == m_sessions.end()) {
-        return;
-    }
-
-    const QString username = obj.value(QStringLiteral("username")).toString().trimmed();
-    if (username.isEmpty() || username.size() > ChatProtocol::MAX_USERNAME_LEN) {
-        sendJsonToSession(clientId, ChatProtocol::makeLoginResult(false, QString(), QStringList(), QStringLiteral("用户名长度必须为 1-%1 个字符").arg(ChatProtocol::MAX_USERNAME_LEN)));
-        emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 登录失败: 用户名不合法").arg(clientId));
-        return;
-    }
-
-    if (it->info.authenticated) {
-        sendJsonToSession(clientId, ChatProtocol::makeLoginResult(true, it->info.username, authenticatedUsernames()));
-        return;
-    }
-
-    const quint64 existingId = findSessionByUsername(username);
-    if (existingId != 0) {
-        sendJsonToSession(clientId, ChatProtocol::makeLoginResult(false, username, QStringList(), QStringLiteral("用户名 \"%1\" 已在线，请更换昵称").arg(username)));
-        emit logMessage(QStringLiteral("WARN"), QStringLiteral("客户端 #%1 登录被拒: 昵称 %2 重复").arg(clientId).arg(username));
-        return;
-    }
-
-    it->info.authenticated = true;
-    it->info.username = username;
-
-    const QStringList users = authenticatedUsernames();
-    sendJsonToSession(clientId, ChatProtocol::makeLoginResult(true, username, users));
-    broadcastJson(ChatProtocol::makeUserJoined(username, users), clientId);
-    emit logMessage(QStringLiteral("JOIN"), QStringLiteral("用户 %1 (#%2) 登录成功 [线程 %3]，在线 %4 人")
-                                               .arg(username)
-                                               .arg(clientId)
-                                               .arg(it->info.threadTag)
-                                               .arg(users.size()));
-}
-
-void ChatServer::handleChatBroadcast(quint64 clientId, const QJsonObject& obj) {
-    auto it = m_sessions.find(clientId);
+void ChatServer::handleChatBroadcast(const PreparedTaskResult& item) {
+    auto it = m_sessions.find(item.clientId);
     if (it == m_sessions.end()) {
         return;
     }
     if (!it->info.authenticated) {
-        sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("未登录连接不允许发送聊天消息")));
-        emit logMessage(QStringLiteral("WARN"), QStringLiteral("未登录客户端 #%1 尝试发送消息被拦截").arg(clientId));
+        sendJsonToSession(item.clientId, ChatProtocol::makeErrorMessage(QStringLiteral("未登录连接不允许发送聊天消息")));
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("未登录客户端 #%1 尝试发送消息被拦截").arg(item.clientId));
         return;
     }
 
-    const QString text = obj.value(QStringLiteral("text")).toString().trimmed();
-    if (text.isEmpty()) {
-        sendJsonToSession(clientId, ChatProtocol::makeErrorMessage(QStringLiteral("消息内容不能为空")));
+    if (item.text.isEmpty()) {
+        sendJsonToSession(item.clientId, ChatProtocol::makeErrorMessage(QStringLiteral("消息内容不能为空")));
         return;
     }
 
     const QString sender = it->info.username;
-    const QJsonObject outbound = ChatProtocol::makeChatBroadcast(sender, text);
-    broadcastJson(outbound);
-    emit logMessage(QStringLiteral("CHAT"), QStringLiteral("[广播] %1 -> 全体: %2").arg(sender, text));
+    broadcastJson(ChatProtocol::makeChatBroadcast(sender, item.text));
+    emit logMessage(QStringLiteral("CHAT"), QStringLiteral("[池线程 %1] [广播] %2 -> 全体: %3").arg(item.poolThreadTag, sender, item.text));
+}
+
+void ChatServer::handlePrivateChat(const PreparedTaskResult& item) {
+    auto it = m_sessions.find(item.clientId);
+    if (it == m_sessions.end()) {
+        return;
+    }
+    if (!it->info.authenticated) {
+        sendJsonToSession(item.clientId, ChatProtocol::makeErrorMessage(QStringLiteral("未登录连接不允许发送私聊消息")));
+        return;
+    }
+    if (item.text.isEmpty()) {
+        sendJsonToSession(item.clientId, ChatProtocol::makeErrorMessage(QStringLiteral("私聊消息内容不能为空")));
+        return;
+    }
+
+    const QString sender = it->info.username;
+    if (item.target.isEmpty() || item.target.compare(sender, Qt::CaseInsensitive) == 0) {
+        sendJsonToSession(item.clientId, ChatProtocol::makeErrorMessage(QStringLiteral("请选择其他在线用户作为私聊对象")));
+        return;
+    }
+
+    const quint64 targetId = findSessionByUsername(item.target);
+    if (targetId == 0) {
+        sendJsonToSession(item.clientId, ChatProtocol::makeErrorMessage(QStringLiteral("用户 \"%1\" 不在线或已离开").arg(item.target)));
+        emit logMessage(QStringLiteral("WARN"), QStringLiteral("[池线程 %1] [私聊失败] %2 -> %3 (目标不在线)").arg(item.poolThreadTag, sender, item.target));
+        return;
+    }
+
+    const QString canonicalTarget = m_sessions.value(targetId).info.username;
+    const QJsonObject payload = ChatProtocol::makePrivateChat(sender, canonicalTarget, item.text);
+    sendJsonToSession(item.clientId, payload);
+    sendJsonToSession(targetId, payload);
+    emit logMessage(QStringLiteral("PRIVATE"), QStringLiteral("[池线程 %1] [私聊] %2 -> %3: %4").arg(item.poolThreadTag, sender, canonicalTarget, item.text));
 }
 
 QStringList ChatServer::authenticatedUsernames() const {

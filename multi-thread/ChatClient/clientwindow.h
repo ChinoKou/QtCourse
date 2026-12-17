@@ -26,10 +26,13 @@ private slots:
     void onDisconnectClicked();
     void onSendClicked();
     void onUserListItemClicked(QListWidgetItem* item);
+    void onCurrentUserItemChanged(QListWidgetItem* current, QListWidgetItem* previous);
+    void onUserSelectionChanged();
     void onLoginSucceeded(const QString& username, const QStringList& users);
     void onLoginFailed(const QString& errorMessage);
     void onSocketDisconnected(bool expected);
     void onChatReceived(const QString& sender, const QString& text, const QString& timestamp);
+    void onPrivateChatReceived(const QString& sender, const QString& target, const QString& text, const QString& timestamp);
     void onUserJoined(const QString& username, const QStringList& users, const QString& timestamp);
     void onUserLeft(const QString& username, const QStringList& users, const QString& timestamp);
     void onSystemReceived(const QString& text, const QString& timestamp);

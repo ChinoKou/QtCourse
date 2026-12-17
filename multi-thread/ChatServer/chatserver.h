@@ -5,9 +5,13 @@
 #include <QHostAddress>
 #include <QJsonObject>
 #include <QList>
+#include <QMap>
 #include <QSemaphore>
 #include <QStringList>
 #include <QTcpServer>
+#include <QThreadPool>
+
+#include "messagetask.h"
 
 class ClientWorker;
 class QThread;
@@ -34,6 +38,8 @@ public:
     void stopServer();
     bool isRunning() const;
     QList<ClientSessionInfo> sessionsSnapshot() const;
+    int poolMaxThreads() const;
+    int poolActiveThreads() const;
 
     void broadcastNotice(const QString& text);
 
@@ -50,6 +56,7 @@ private slots:
     void onWorkerFrameReceived(quint64 clientId, const QByteArray& frame);
     void onWorkerDisconnected(quint64 clientId);
     void onWorkerError(quint64 clientId, const QString& errorMessage);
+    void onTaskPrepared(const PreparedTaskResult& result);
 
 private:
     struct ManagedSession {
@@ -59,10 +66,11 @@ private:
         bool gracefulLogout = false;
     };
 
-    void handleJsonObject(quint64 clientId, const QJsonObject& obj);
-    void handleLoginRequest(quint64 clientId, const QJsonObject& obj);
+    void processPreparedResult(const PreparedTaskResult& item);
+    void handleLoginRequest(const PreparedTaskResult& item);
     void handleLogoutRequest(quint64 clientId);
-    void handleChatBroadcast(quint64 clientId, const QJsonObject& obj);
+    void handleChatBroadcast(const PreparedTaskResult& item);
+    void handlePrivateChat(const PreparedTaskResult& item);
     QStringList authenticatedUsernames() const;
     quint64 findSessionByUsername(const QString& username) const;
     void sendJsonToSession(quint64 clientId, const QJsonObject& obj);
@@ -72,7 +80,12 @@ private:
 
     QHash<quint64, ManagedSession> m_sessions;
     QSemaphore m_connSemaphore;
+    QSemaphore m_taskSemaphore;
+    QThreadPool m_threadPool;
+    QMap<quint64, PreparedTaskResult> m_pendingResults;
     quint64 m_nextClientId = 1;
+    quint64 m_nextAssignSeq = 1;
+    quint64 m_nextCommitSeq = 1;
     int m_poolTaskCount = 0;
 };
 

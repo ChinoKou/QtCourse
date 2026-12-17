@@ -7,6 +7,7 @@
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -35,11 +36,14 @@ ClientWindow::ClientWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::Cl
     connect(ui->btnSend, &QPushButton::clicked, this, &ClientWindow::onSendClicked);
     connect(ui->editMessage, &QLineEdit::returnPressed, this, &ClientWindow::onSendClicked);
     connect(ui->listUsers, &QListWidget::itemClicked, this, &ClientWindow::onUserListItemClicked);
+    connect(ui->listUsers, &QListWidget::currentItemChanged, this, &ClientWindow::onCurrentUserItemChanged);
+    connect(ui->listUsers, &QListWidget::itemSelectionChanged, this, &ClientWindow::onUserSelectionChanged);
 
     connect(m_client, &ChatClient::loginSucceeded, this, &ClientWindow::onLoginSucceeded);
     connect(m_client, &ChatClient::loginFailed, this, &ClientWindow::onLoginFailed);
     connect(m_client, &ChatClient::disconnected, this, &ClientWindow::onSocketDisconnected);
     connect(m_client, &ChatClient::chatReceived, this, &ClientWindow::onChatReceived);
+    connect(m_client, &ChatClient::privateChatReceived, this, &ClientWindow::onPrivateChatReceived);
     connect(m_client, &ChatClient::userJoined, this, &ClientWindow::onUserJoined);
     connect(m_client, &ChatClient::userLeft, this, &ClientWindow::onUserLeft);
     connect(m_client, &ChatClient::systemReceived, this, &ClientWindow::onSystemReceived);
@@ -85,7 +89,10 @@ void ClientWindow::onSendClicked() {
         statusBar()->showMessage(QStringLiteral("消息内容不能为空"), 2500);
         return;
     }
-    if (!m_client->sendBroadcastChat(text)) {
+    const bool sent = (ui->comboTarget->currentIndex() <= 0)
+                          ? m_client->sendBroadcastChat(text)
+                          : m_client->sendPrivateChat(ui->comboTarget->currentText(), text);
+    if (!sent) {
         statusBar()->showMessage(QStringLiteral("发送失败，尚未连接到服务器"), 3000);
         return;
     }
@@ -104,6 +111,18 @@ void ClientWindow::onUserListItemClicked(QListWidgetItem* item) {
     const int idx = ui->comboTarget->findText(user);
     if (idx >= 0) {
         ui->comboTarget->setCurrentIndex(idx);
+    }
+}
+
+void ClientWindow::onCurrentUserItemChanged(QListWidgetItem* current, QListWidgetItem* previous) {
+    Q_UNUSED(previous);
+    onUserListItemClicked(current);
+}
+
+void ClientWindow::onUserSelectionChanged() {
+    const QList<QListWidgetItem*> selected = ui->listUsers->selectedItems();
+    if (!selected.isEmpty()) {
+        onUserListItemClicked(selected.first());
     }
 }
 
@@ -135,6 +154,15 @@ void ClientWindow::onChatReceived(const QString& sender, const QString& text, co
     appendChatLine(QStringLiteral("[%1] %2: %3").arg(timestamp, displaySender, text));
 }
 
+void ClientWindow::onPrivateChatReceived(const QString& sender, const QString& target, const QString& text, const QString& timestamp) {
+    if (sender == m_username) {
+        appendChatLine(QStringLiteral("[%1] [私聊 -> %2] 我: %3").arg(timestamp, target, text));
+    }
+    else {
+        appendChatLine(QStringLiteral("[%1] [私聊来自 %2] %3").arg(timestamp, sender, text));
+    }
+}
+
 void ClientWindow::onUserJoined(const QString& username, const QStringList& users, const QString& timestamp) {
     refreshOnlineUsers(users);
     appendChatLine(QStringLiteral("[%1] [系统] %2 加入了聊天室 (在线 %3 人)").arg(timestamp, username).arg(users.size()));
@@ -163,6 +191,7 @@ void ClientWindow::onConnectionError(const QString& errorMessage) {
 }
 
 void ClientWindow::refreshOnlineUsers(const QStringList& users) {
+    const QSignalBlocker listBlocker(ui->listUsers);
     const QString prevTarget = ui->comboTarget->currentText();
     ui->listUsers->clear();
     ui->comboTarget->clear();
