@@ -156,6 +156,6 @@ inline QJsonObject makeErrorMessage(const QString& message) {
     return obj;
 }
 
-}
+}  // namespace ChatProtocol
 
 #endif

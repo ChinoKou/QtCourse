@@ -19,9 +19,9 @@ void SessionCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
 
     const QColor cardBg = selected
                               ? (m_dark ? QColor(0x1E, 0x1B, 0x4B) : QColor(0xEE, 0xF2, 0xFF))
-                              : hovered
-                                    ? (m_dark ? QColor(0x1E, 0x29, 0x3B) : QColor(0xF1, 0xF5, 0xF9))
-                                    : (m_dark ? QColor(0x11, 0x18, 0x27) : QColor(0xFF, 0xFF, 0xFF));
+                          : hovered
+                              ? (m_dark ? QColor(0x1E, 0x29, 0x3B) : QColor(0xF1, 0xF5, 0xF9))
+                              : (m_dark ? QColor(0x11, 0x18, 0x27) : QColor(0xFF, 0xFF, 0xFF));
     const QColor borderCol = selected
                                  ? (m_dark ? QColor(0x81, 0x8C, 0xF8) : QColor(0x4F, 0x46, 0xE5))
                                  : (m_dark ? QColor(0x1F, 0x29, 0x37) : QColor(0xE2, 0xE8, 0xF0));

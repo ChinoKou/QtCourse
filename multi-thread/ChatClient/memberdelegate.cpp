@@ -20,9 +20,9 @@ void MemberDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option
 
     const QColor cardBg = selected
                               ? (m_dark ? QColor(0x2E, 0x10, 0x65) : QColor(0xF5, 0xF3, 0xFF))
-                              : hovered
-                                    ? (m_dark ? QColor(0x1E, 0x29, 0x3B) : QColor(0xF1, 0xF5, 0xF9))
-                                    : (m_dark ? QColor(0x11, 0x18, 0x27) : QColor(0xFF, 0xFF, 0xFF));
+                          : hovered
+                              ? (m_dark ? QColor(0x1E, 0x29, 0x3B) : QColor(0xF1, 0xF5, 0xF9))
+                              : (m_dark ? QColor(0x11, 0x18, 0x27) : QColor(0xFF, 0xFF, 0xFF));
     const QColor borderCol = selected
                                  ? (m_dark ? QColor(0xA8, 0x55, 0xF7) : QColor(0x7C, 0x3A, 0xED))
                                  : (m_dark ? QColor(0x1F, 0x29, 0x37) : QColor(0xE2, 0xE8, 0xF0));

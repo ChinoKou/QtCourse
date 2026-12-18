@@ -146,10 +146,10 @@ void ChatServer::onWorkerConnected(quint64 clientId, const QString& peerAddress,
     it->info.peerPort = peerPort;
     it->info.threadTag = threadTag;
     emit logMessage(QStringLiteral("NET"), QStringLiteral("客户端 #%1 (%2:%3) 已接入工作线程 %4")
-                                              .arg(clientId)
-                                              .arg(peerAddress)
-                                              .arg(peerPort)
-                                              .arg(threadTag));
+                                               .arg(clientId)
+                                               .arg(peerAddress)
+                                               .arg(peerPort)
+                                               .arg(threadTag));
     emit sessionsChanged();
     emitStats();
 }
@@ -204,10 +204,10 @@ void ChatServer::onWorkerDisconnected(quint64 clientId) {
     }
     else {
         emit logMessage(QStringLiteral("NET"), QStringLiteral("未登录连接 #%1 (%2:%3) 已断开，释放线程 %4")
-                                                  .arg(info.clientId)
-                                                  .arg(info.peerAddress)
-                                                  .arg(info.peerPort)
-                                                  .arg(info.threadTag));
+                                                   .arg(info.clientId)
+                                                   .arg(info.peerAddress)
+                                                   .arg(info.peerPort)
+                                                   .arg(info.threadTag));
     }
 
     emit sessionsChanged();
