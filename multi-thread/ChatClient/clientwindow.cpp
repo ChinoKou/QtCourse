@@ -131,7 +131,22 @@ void ClientWindow::onSelectBroadcastClicked() {
 }
 
 void ClientWindow::onTargetComboChanged(int index) {
-    Q_UNUSED(index);
+    const QSignalBlocker listBlocker(ui->listUsers);
+    if (index <= 0) {
+        ui->listUsers->clearSelection();
+        ui->listUsers->setCurrentRow(-1);
+    }
+    else {
+        const QString targetUser = ui->comboTarget->currentText();
+        for (int row = 0; row < ui->listUsers->count(); ++row) {
+            QListWidgetItem* item = ui->listUsers->item(row);
+            if (item && item->data(MemberDelegate::RoleUsername).toString() == targetUser) {
+                ui->listUsers->setCurrentItem(item);
+                item->setSelected(true);
+                break;
+            }
+        }
+    }
     updateTargetModeUi();
 }
 
@@ -334,6 +349,16 @@ void ClientWindow::refreshOnlineUsers(const QStringList& users) {
 
     const int restoreIdx = ui->comboTarget->findText(prevTarget);
     ui->comboTarget->setCurrentIndex(restoreIdx >= 0 ? restoreIdx : 0);
+    if (restoreIdx > 0) {
+        for (int row = 0; row < ui->listUsers->count(); ++row) {
+            QListWidgetItem* item = ui->listUsers->item(row);
+            if (item && item->data(MemberDelegate::RoleUsername).toString() == prevTarget) {
+                ui->listUsers->setCurrentItem(item);
+                item->setSelected(true);
+                break;
+            }
+        }
+    }
     ui->groupOnline->setTitle(QStringLiteral("在线成员 (%1)").arg(users.size()));
     updateTargetModeUi();
 }
