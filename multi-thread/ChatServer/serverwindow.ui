@@ -6,15 +6,266 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>860</width>
-    <height>600</height>
+    <width>1020</width>
+    <height>680</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>多线程聊天室服务端</string>
+   <string>PulseChat 并发调度中心</string>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QVBoxLayout" name="verticalLayoutMain" stretch="0,1,0">
+   <layout class="QVBoxLayout" name="verticalLayoutMain" stretch="0,0,0,1,0">
+    <property name="spacing">
+     <number>12</number>
+    </property>
+    <property name="leftMargin">
+     <number>16</number>
+    </property>
+    <property name="topMargin">
+     <number>14</number>
+    </property>
+    <property name="rightMargin">
+     <number>16</number>
+    </property>
+    <property name="bottomMargin">
+     <number>12</number>
+    </property>
+    <item>
+     <widget class="QFrame" name="headerBar">
+      <property name="sizePolicy">
+       <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+        <horstretch>0</horstretch>
+        <verstretch>0</verstretch>
+       </sizepolicy>
+      </property>
+      <layout class="QHBoxLayout" name="horizontalLayoutHeader">
+       <property name="leftMargin">
+        <number>16</number>
+       </property>
+       <property name="topMargin">
+        <number>10</number>
+       </property>
+       <property name="rightMargin">
+        <number>16</number>
+       </property>
+       <property name="bottomMargin">
+        <number>10</number>
+       </property>
+       <item>
+        <widget class="QLabel" name="labelBrandIcon">
+         <property name="minimumSize">
+          <size>
+           <width>34</width>
+           <height>34</height>
+          </size>
+         </property>
+         <property name="text">
+          <string/>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QVBoxLayout" name="verticalLayoutBrand">
+         <property name="spacing">
+          <number>2</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="labelBrandTitle">
+           <property name="text">
+            <string>PulseChat 并发调度中心</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelBrandSub">
+           <property name="text">
+            <string>QTcpServer · QThread 独立事件循环 · QThreadPool 并发池 · QSemaphore 信号量</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <spacer name="horizontalSpacerHeader">
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QLabel" name="labelServerStatus">
+         <property name="text">
+          <string>状态: 已停止</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnThemeToggle">
+         <property name="text">
+          <string>深色模式</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <layout class="QHBoxLayout" name="horizontalLayoutCards">
+      <property name="spacing">
+       <number>12</number>
+      </property>
+      <item>
+       <widget class="QFrame" name="metricCard1">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <layout class="QVBoxLayout" name="verticalLayoutCard1">
+         <property name="spacing">
+          <number>3</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="labelCardClientsTitle">
+           <property name="text">
+            <string>在线客户端</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelCardClientsVal">
+           <property name="text">
+            <string>0 / 64</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelCardClientsSub">
+           <property name="text">
+            <string>QSemaphore 最大接入上限</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QFrame" name="metricCard2">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <layout class="QVBoxLayout" name="verticalLayoutCard2">
+         <property name="spacing">
+          <number>3</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="labelCardThreadsTitle">
+           <property name="text">
+            <string>Socket 工作线程</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelCardThreadsVal">
+           <property name="text">
+            <string>0 个活跃</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelCardThreadsSub">
+           <property name="text">
+            <string>QThread + moveToThread 隔离</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QFrame" name="metricCard3">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <layout class="QVBoxLayout" name="verticalLayoutCard3">
+         <property name="spacing">
+          <number>3</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="labelCardPoolTitle">
+           <property name="text">
+            <string>线程池并发调度</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelCardPoolVal">
+           <property name="text">
+            <string>0 次 · 8 线程</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelCardPoolSub">
+           <property name="text">
+            <string>QThreadPool + QRunnable 保序</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QFrame" name="metricCard4">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <layout class="QVBoxLayout" name="verticalLayoutCard4">
+         <property name="spacing">
+          <number>3</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="labelCardTrafficTitle">
+           <property name="text">
+            <string>消息吞吐统计</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelCardTrafficVal">
+           <property name="text">
+            <string>收 0 · 发 0</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelCardTrafficSub">
+           <property name="text">
+            <string>群聊广播与私聊中转累计</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </item>
     <item>
      <widget class="QGroupBox" name="groupServerConfig">
       <property name="sizePolicy">
@@ -24,18 +275,24 @@
        </sizepolicy>
       </property>
       <property name="title">
-       <string>监听配置</string>
+       <string>监听控制</string>
       </property>
       <layout class="QHBoxLayout" name="horizontalLayoutConfig">
        <item>
         <widget class="QLabel" name="labelHost">
          <property name="text">
-          <string>监听地址:</string>
+          <string>监听地址</string>
          </property>
         </widget>
        </item>
        <item>
         <widget class="QComboBox" name="comboHost">
+         <property name="minimumSize">
+          <size>
+           <width>120</width>
+           <height>0</height>
+          </size>
+         </property>
          <item>
           <property name="text">
            <string>127.0.0.1</string>
@@ -51,7 +308,7 @@
        <item>
         <widget class="QLabel" name="labelPort">
          <property name="text">
-          <string>端口:</string>
+          <string>端口</string>
          </property>
         </widget>
        </item>
@@ -70,15 +327,14 @@
        </item>
        <item>
         <widget class="QPushButton" name="btnToggleServer">
+         <property name="minimumSize">
+          <size>
+           <width>126</width>
+           <height>0</height>
+          </size>
+         </property>
          <property name="text">
           <string>启动服务器</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLabel" name="labelServerStatus">
-         <property name="text">
-          <string>状态: 已停止</string>
          </property>
         </widget>
        </item>
@@ -89,18 +345,11 @@
          </property>
          <property name="sizeHint" stdset="0">
           <size>
-           <width>40</width>
+           <width>20</width>
            <height>20</height>
           </size>
          </property>
         </spacer>
-       </item>
-       <item>
-        <widget class="QLabel" name="labelThreadStats">
-         <property name="text">
-          <string>工作线程: 0 | 线程池任务: 0</string>
-         </property>
-        </widget>
        </item>
       </layout>
      </widget>
@@ -122,18 +371,54 @@
       </widget>
       <widget class="QGroupBox" name="groupServerLog">
        <property name="title">
-        <string>服务器运行日志</string>
+        <string>并发运行日志</string>
        </property>
        <layout class="QVBoxLayout" name="verticalLayoutLog">
         <item>
-         <widget class="QPlainTextEdit" name="editServerLog">
-          <property name="readOnly">
-           <bool>true</bool>
-          </property>
-         </widget>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayoutLogActions">
+         <layout class="QHBoxLayout" name="horizontalLayoutLogFilters">
+          <item>
+           <widget class="QPushButton" name="btnFilterAll">
+            <property name="text">
+             <string>全部</string>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+            <property name="checked">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnFilterNet">
+            <property name="text">
+             <string>连接</string>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnFilterChat">
+            <property name="text">
+             <string>消息</string>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnFilterWarn">
+            <property name="text">
+             <string>异常</string>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
           <item>
            <spacer name="horizontalSpacerLog">
             <property name="orientation">
@@ -156,37 +441,70 @@
           </item>
          </layout>
         </item>
+        <item>
+         <widget class="QPlainTextEdit" name="editServerLog">
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
        </layout>
       </widget>
      </widget>
     </item>
     <item>
-     <layout class="QHBoxLayout" name="horizontalLayoutNotice">
-      <item>
-       <widget class="QLabel" name="labelNotice">
-        <property name="text">
-         <string>系统通知:</string>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="QLineEdit" name="editBroadcast">
-        <property name="placeholderText">
-         <string>输入要广播给所有客户端的系统消息...</string>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="QPushButton" name="btnSendNotice">
-        <property name="enabled">
-         <bool>false</bool>
-        </property>
-        <property name="text">
-         <string>发送广播</string>
-        </property>
-       </widget>
-      </item>
-     </layout>
+     <widget class="QFrame" name="composerBar">
+      <property name="sizePolicy">
+       <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+        <horstretch>0</horstretch>
+        <verstretch>0</verstretch>
+       </sizepolicy>
+      </property>
+      <layout class="QHBoxLayout" name="horizontalLayoutNotice">
+       <property name="leftMargin">
+        <number>14</number>
+       </property>
+       <property name="topMargin">
+        <number>10</number>
+       </property>
+       <property name="rightMargin">
+        <number>14</number>
+       </property>
+       <property name="bottomMargin">
+        <number>10</number>
+       </property>
+       <item>
+        <widget class="QLabel" name="labelNotice">
+         <property name="text">
+          <string>系统通知</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLineEdit" name="editBroadcast">
+         <property name="placeholderText">
+          <string>输入要广播给所有在线客户端的系统公告...</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnSendNotice">
+         <property name="enabled">
+          <bool>false</bool>
+         </property>
+         <property name="minimumSize">
+          <size>
+           <width>116</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="text">
+          <string>发送广播</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
     </item>
    </layout>
   </widget>
@@ -195,7 +513,7 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>860</width>
+     <width>1020</width>
      <height>21</height>
     </rect>
    </property>

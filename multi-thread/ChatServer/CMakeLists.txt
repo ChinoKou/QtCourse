@@ -5,11 +5,16 @@ qt_add_executable(ChatServer
     chatserver.h
     clientworker.cpp
     clientworker.h
+    loghighlighter.cpp
+    loghighlighter.h
     messagetask.cpp
     messagetask.h
+    sessiondelegate.cpp
+    sessiondelegate.h
     serverwindow.cpp
     serverwindow.h
     serverwindow.ui
+    ../ChatCommon/res.qrc
 )
 
 target_include_directories(ChatServer

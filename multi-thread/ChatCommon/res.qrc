@@ -1,0 +1,16 @@
+<RCC>
+    <qresource prefix="/">
+        <file>icons/app_server.svg</file>
+        <file>icons/app_client.svg</file>
+        <file>icons/play.svg</file>
+        <file>icons/stop.svg</file>
+        <file>icons/send.svg</file>
+        <file>icons/theme.svg</file>
+        <file>icons/disconnect.svg</file>
+        <file>icons/clear.svg</file>
+        <file>icons/lock.svg</file>
+        <file>icons/users.svg</file>
+        <file>themes/pulse-light.qss</file>
+        <file>themes/pulse-dark.qss</file>
+    </qresource>
+</RCC>

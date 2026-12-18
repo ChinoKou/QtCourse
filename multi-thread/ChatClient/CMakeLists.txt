@@ -1,11 +1,16 @@
 qt_add_executable(ChatClient
     WIN32 MACOSX_BUNDLE
     main.cpp
+    chatbubbledelegate.cpp
+    chatbubbledelegate.h
     chatclient.cpp
     chatclient.h
     clientwindow.cpp
     clientwindow.h
     clientwindow.ui
+    memberdelegate.cpp
+    memberdelegate.h
+    ../ChatCommon/res.qrc
 )
 
 target_include_directories(ChatClient

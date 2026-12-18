@@ -6,15 +6,27 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>820</width>
-    <height>560</height>
+    <width>940</width>
+    <height>640</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>多线程聊天室客户端</string>
+   <string>PulseChat 多线程聊天客户端</string>
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="verticalLayoutMain">
+    <property name="leftMargin">
+     <number>14</number>
+    </property>
+    <property name="topMargin">
+     <number>12</number>
+    </property>
+    <property name="rightMargin">
+     <number>14</number>
+    </property>
+    <property name="bottomMargin">
+     <number>10</number>
+    </property>
     <item>
      <widget class="QStackedWidget" name="stackedPages">
       <property name="currentIndex">
@@ -30,7 +42,7 @@
           <property name="sizeHint" stdset="0">
            <size>
             <width>20</width>
-            <height>80</height>
+            <height>40</height>
            </size>
           </property>
          </spacer>
@@ -42,88 +54,189 @@
           </property>
           <property name="sizeHint" stdset="0">
            <size>
-            <width>120</width>
+            <width>80</width>
             <height>20</height>
            </size>
           </property>
          </spacer>
         </item>
         <item row="1" column="1">
-         <widget class="QGroupBox" name="groupLoginBox">
+         <widget class="QFrame" name="cardLogin">
           <property name="minimumSize">
            <size>
-            <width>380</width>
+            <width>440</width>
             <height>0</height>
            </size>
           </property>
-          <property name="title">
-           <string>连接聊天室服务器</string>
-          </property>
-          <layout class="QFormLayout" name="formLayoutLogin">
-           <item row="0" column="0">
-            <widget class="QLabel" name="labelServerHost">
-             <property name="text">
-              <string>服务器地址:</string>
-             </property>
+          <layout class="QVBoxLayout" name="verticalLayoutCardLogin">
+           <property name="spacing">
+            <number>0</number>
+           </property>
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>18</number>
+           </property>
+           <item>
+            <widget class="QFrame" name="loginBanner">
+             <layout class="QHBoxLayout" name="horizontalLayoutBanner">
+              <property name="leftMargin">
+               <number>22</number>
+              </property>
+              <property name="topMargin">
+               <number>20</number>
+              </property>
+              <property name="rightMargin">
+               <number>22</number>
+              </property>
+              <property name="bottomMargin">
+               <number>20</number>
+              </property>
+              <item>
+               <layout class="QVBoxLayout" name="verticalLayoutHero">
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="labelLoginHeroTitle">
+                  <property name="text">
+                   <string>PulseChat 多线程聊天室</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QLabel" name="labelLoginHeroSub">
+                  <property name="text">
+                   <string>基于 Qt TCP 套接字与多线程并发中转服务</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <widget class="QPushButton" name="btnLoginThemeToggle">
+                <property name="text">
+                 <string>深色模式</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </widget>
            </item>
-           <item row="0" column="1">
-            <widget class="QLineEdit" name="editServerHost">
-             <property name="text">
-              <string>127.0.0.1</string>
+           <item>
+            <layout class="QVBoxLayout" name="verticalLayoutLoginBody">
+             <property name="spacing">
+              <number>12</number>
              </property>
-            </widget>
-           </item>
-           <item row="1" column="0">
-            <widget class="QLabel" name="labelServerPort">
-             <property name="text">
-              <string>端口:</string>
+             <property name="leftMargin">
+              <number>24</number>
              </property>
-            </widget>
-           </item>
-           <item row="1" column="1">
-            <widget class="QSpinBox" name="spinServerPort">
-             <property name="minimum">
-              <number>1024</number>
+             <property name="topMargin">
+              <number>20</number>
              </property>
-             <property name="maximum">
-              <number>65535</number>
+             <property name="rightMargin">
+              <number>24</number>
              </property>
-             <property name="value">
-              <number>8888</number>
-             </property>
-            </widget>
-           </item>
-           <item row="2" column="0">
-            <widget class="QLabel" name="labelUsername">
-             <property name="text">
-              <string>用户昵称:</string>
-             </property>
-            </widget>
-           </item>
-           <item row="2" column="1">
-            <widget class="QLineEdit" name="editUsername">
-             <property name="placeholderText">
-              <string>请输入昵称</string>
-             </property>
-            </widget>
-           </item>
-           <item row="3" column="0" colspan="2">
-            <widget class="QLabel" name="labelLoginStatus">
-             <property name="text">
-              <string>请输入服务器信息与昵称后连接</string>
-             </property>
-             <property name="wordWrap">
-              <bool>true</bool>
-             </property>
-            </widget>
-           </item>
-           <item row="4" column="0" colspan="2">
-            <widget class="QPushButton" name="btnConnect">
-             <property name="text">
-              <string>连接并进入聊天室</string>
-             </property>
-            </widget>
+             <item>
+              <layout class="QFormLayout" name="formLayoutLogin">
+               <property name="horizontalSpacing">
+                <number>14</number>
+               </property>
+               <property name="verticalSpacing">
+                <number>12</number>
+               </property>
+               <item row="0" column="0">
+                <widget class="QLabel" name="labelServerHost">
+                 <property name="text">
+                  <string>服务器地址</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <layout class="QHBoxLayout" name="horizontalLayoutHost">
+                 <item>
+                  <widget class="QLineEdit" name="editServerHost">
+                   <property name="text">
+                    <string>127.0.0.1</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="btnHostLocal">
+                   <property name="text">
+                    <string>本地</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item row="1" column="0">
+                <widget class="QLabel" name="labelServerPort">
+                 <property name="text">
+                  <string>服务端口</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="1">
+                <widget class="QSpinBox" name="spinServerPort">
+                 <property name="minimum">
+                  <number>1024</number>
+                 </property>
+                 <property name="maximum">
+                  <number>65535</number>
+                 </property>
+                 <property name="value">
+                  <number>8888</number>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="0">
+                <widget class="QLabel" name="labelUsername">
+                 <property name="text">
+                  <string>聊天昵称</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="1">
+                <widget class="QLineEdit" name="editUsername">
+                 <property name="placeholderText">
+                  <string>请输入唯一昵称</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+             <item>
+              <widget class="QLabel" name="labelLoginStatus">
+               <property name="text">
+                <string>请输入服务器地址与昵称后进入聊天室</string>
+               </property>
+               <property name="wordWrap">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btnConnect">
+               <property name="minimumSize">
+                <size>
+                 <width>0</width>
+                 <height>40</height>
+                </size>
+               </property>
+               <property name="text">
+                <string>连接并进入聊天室</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
            </item>
           </layout>
          </widget>
@@ -135,7 +248,7 @@
           </property>
           <property name="sizeHint" stdset="0">
            <size>
-            <width>120</width>
+            <width>80</width>
             <height>20</height>
            </size>
           </property>
@@ -149,7 +262,7 @@
           <property name="sizeHint" stdset="0">
            <size>
             <width>20</width>
-            <height>80</height>
+            <height>40</height>
            </size>
           </property>
          </spacer>
@@ -158,107 +271,222 @@
       </widget>
       <widget class="QWidget" name="pageChat">
        <layout class="QVBoxLayout" name="verticalLayoutChatPage" stretch="0,1,0">
+        <property name="spacing">
+         <number>10</number>
+        </property>
         <item>
-         <layout class="QHBoxLayout" name="horizontalLayoutChatTop">
-          <item>
-           <widget class="QLabel" name="labelConnectionInfo">
-            <property name="text">
-             <string>已连接</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <spacer name="horizontalSpacerChatTop">
-            <property name="orientation">
-             <enum>Qt::Orientation::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>40</width>
-              <height>20</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
-          <item>
-           <widget class="QPushButton" name="btnDisconnect">
-            <property name="text">
-             <string>退出聊天室</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
+         <widget class="QFrame" name="chatHeaderBar">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+          <layout class="QHBoxLayout" name="horizontalLayoutChatTop">
+           <property name="leftMargin">
+            <number>14</number>
+           </property>
+           <property name="topMargin">
+            <number>10</number>
+           </property>
+           <property name="rightMargin">
+            <number>14</number>
+           </property>
+           <property name="bottomMargin">
+            <number>10</number>
+           </property>
+           <item>
+            <widget class="QLabel" name="labelChatIcon">
+             <property name="minimumSize">
+              <size>
+               <width>30</width>
+               <height>30</height>
+              </size>
+             </property>
+             <property name="text">
+              <string/>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QVBoxLayout" name="verticalLayoutChatBrand">
+             <property name="spacing">
+              <number>1</number>
+             </property>
+             <item>
+              <widget class="QLabel" name="labelChatTitle">
+               <property name="text">
+                <string>PulseChat 实时频道</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLabel" name="labelConnectionInfo">
+               <property name="text">
+                <string>已连接</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <spacer name="horizontalSpacerChatTop">
+             <property name="orientation">
+              <enum>Qt::Orientation::Horizontal</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>40</width>
+               <height>20</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+           <item>
+            <widget class="QLabel" name="labelUserPill">
+             <property name="text">
+              <string>未登录</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="btnThemeToggle">
+             <property name="text">
+              <string>深色模式</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="btnDisconnect">
+             <property name="text">
+              <string>退出聊天室</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
         </item>
         <item>
          <widget class="QSplitter" name="splitterChat">
           <property name="orientation">
            <enum>Qt::Orientation::Horizontal</enum>
           </property>
+          <widget class="QGroupBox" name="groupOnline">
+           <property name="minimumSize">
+            <size>
+             <width>230</width>
+             <height>0</height>
+            </size>
+           </property>
+           <property name="title">
+            <string>在线成员 (0)</string>
+           </property>
+           <layout class="QVBoxLayout" name="verticalLayoutOnline">
+            <item>
+             <widget class="QPushButton" name="btnSelectBroadcast">
+              <property name="text">
+               <string>所有人 (广播频道)</string>
+              </property>
+              <property name="checkable">
+               <bool>true</bool>
+              </property>
+              <property name="checked">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QListWidget" name="listUsers"/>
+            </item>
+           </layout>
+          </widget>
           <widget class="QGroupBox" name="groupMessages">
            <property name="title">
-            <string>聊天消息</string>
+            <string>消息流</string>
            </property>
            <layout class="QVBoxLayout" name="verticalLayoutMsg">
             <item>
-             <widget class="QPlainTextEdit" name="editChatHistory">
-              <property name="readOnly">
+             <widget class="QListWidget" name="listChatMessages">
+              <property name="selectionMode">
+               <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+              </property>
+              <property name="verticalScrollMode">
+               <enum>QAbstractItemView::ScrollMode::ScrollPerPixel</enum>
+              </property>
+              <property name="wordWrap">
                <bool>true</bool>
               </property>
              </widget>
             </item>
            </layout>
           </widget>
-          <widget class="QGroupBox" name="groupOnline">
-           <property name="title">
-            <string>在线成员 (0)</string>
-           </property>
-           <layout class="QVBoxLayout" name="verticalLayoutOnline">
-            <item>
-             <widget class="QListWidget" name="listUsers"/>
-            </item>
-           </layout>
-          </widget>
          </widget>
         </item>
         <item>
-         <layout class="QHBoxLayout" name="horizontalLayoutComposer">
-          <item>
-           <widget class="QLabel" name="labelTarget">
-            <property name="text">
-             <string>发送对象:</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QComboBox" name="comboTarget">
-            <property name="minimumSize">
-             <size>
-              <width>130</width>
-              <height>0</height>
-             </size>
-            </property>
-            <item>
+         <widget class="QFrame" name="composerBar">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+          <layout class="QHBoxLayout" name="horizontalLayoutComposer">
+           <property name="leftMargin">
+            <number>12</number>
+           </property>
+           <property name="topMargin">
+            <number>10</number>
+           </property>
+           <property name="rightMargin">
+            <number>12</number>
+           </property>
+           <property name="bottomMargin">
+            <number>10</number>
+           </property>
+           <item>
+            <widget class="QLabel" name="labelModePill">
              <property name="text">
-              <string>所有人 (广播)</string>
+              <string>广播模式</string>
              </property>
-            </item>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="editMessage">
-            <property name="placeholderText">
-             <string>输入消息内容，按 Enter 发送...</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="btnSend">
-            <property name="text">
-             <string>发送</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QComboBox" name="comboTarget">
+             <property name="minimumSize">
+              <size>
+               <width>140</width>
+               <height>0</height>
+              </size>
+             </property>
+             <item>
+              <property name="text">
+               <string>所有人 (广播)</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLineEdit" name="editMessage">
+             <property name="placeholderText">
+              <string>输入消息内容，按 Enter 发送...</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="btnSend">
+             <property name="minimumSize">
+              <size>
+               <width>104</width>
+               <height>0</height>
+              </size>
+             </property>
+             <property name="text">
+              <string>发送</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
         </item>
        </layout>
       </widget>
@@ -271,7 +499,7 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>820</width>
+     <width>940</width>
      <height>21</height>
     </rect>
    </property>

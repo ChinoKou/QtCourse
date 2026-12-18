@@ -3,10 +3,14 @@
 
 #include <QMainWindow>
 #include <QStringList>
+#include <Qt>
 
+class ChatBubbleDelegate;
 class ChatClient;
+class MemberDelegate;
 class QLabel;
 class QListWidgetItem;
+class QResizeEvent;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -21,10 +25,19 @@ public:
     explicit ClientWindow(QWidget* parent = nullptr);
     ~ClientWindow() override;
 
+public slots:
+    void applyColorScheme(Qt::ColorScheme scheme);
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+
 private slots:
     void onConnectClicked();
     void onDisconnectClicked();
     void onSendClicked();
+    void onThemeToggleClicked();
+    void onSelectBroadcastClicked();
+    void onTargetComboChanged(int index);
     void onUserListItemClicked(QListWidgetItem* item);
     void onCurrentUserItemChanged(QListWidgetItem* current, QListWidgetItem* previous);
     void onUserSelectionChanged();
@@ -41,15 +54,25 @@ private slots:
 
 private:
     void refreshOnlineUsers(const QStringList& users);
-    void appendChatLine(const QString& line);
+    void addBubbleMessage(int kind,
+                          const QString& sender,
+                          const QString& target,
+                          const QString& text,
+                          const QString& timestamp,
+                          bool isMine,
+                          const QString& accessibleText);
+    void updateTargetModeUi();
     void setLoginStatus(const QString& text, bool isError);
     void setConnectingBusy(bool busy);
     void updateConnectionUi(bool connected);
 
     Ui::ClientWindow* ui;
     ChatClient* m_client = nullptr;
+    ChatBubbleDelegate* m_bubbleDelegate = nullptr;
+    MemberDelegate* m_memberDelegate = nullptr;
     QLabel* m_authorLabel = nullptr;
     QString m_username;
+    bool m_isDark = false;
 };
 
 #endif
